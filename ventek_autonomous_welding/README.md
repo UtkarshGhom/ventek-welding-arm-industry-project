@@ -3,7 +3,7 @@
 [![ROS 2 Humble](https://img.shields.io/badge/ROS_2-Humble-3498DB.svg)](https://docs.ros.org/en/humble/)
 [![Gazebo Harmonic](https://img.shields.io/badge/Gazebo-Harmonic_8-FF6F00.svg)](https://gazebosim.org/docs/harmonic/)
 [![Python 3.10](https://img.shields.io/badge/Python-3.10-3776AB.svg)](https://www.python.org/)
-[![Tests Passing](https://img.shields.io/badge/Tests-46_Passed-brightgreen.svg)]()
+[![Tests Passing](https://img.shields.io/badge/Tests-107_Passed-brightgreen.svg)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 > **Autonomous Vision-Based Robotic Welding Program Generation & Real-Time Adaptive Execution**  
@@ -86,7 +86,7 @@ Every team works directly in their designated testbench file within the [`tests/
 | **Team 1** | [`tests/team1/test_team1_autonomy.py`](tests/team1/test_team1_autonomy.py) | `src/team1_autonomy/` | State machine transitions, seam priority rules, decision IDs, safety interlock gates |
 | **Team 2** | [`tests/team2/test_team2_orchestration.py`](tests/team2/test_team2_orchestration.py) | `src/team2_orchestration/` | Robot motion lifecycle (`accepted`→`in_progress`→`completed`), clamp actuation, E-stops |
 | **Team 3** | [`tests/team3/test_team3_multimodal.py`](tests/team3/test_team3_multimodal.py) | `src/team3_multimodal/` | Telemetry freshness, data-quality checks, rule-based anomaly detection, unlabelled nulls |
-| **Team 4** | [`tests/team4/test_team4_adaptive.py`](tests/team4/test_team4_adaptive.py) | `src/team4_adaptive/` | Seam deviation filtering, deadband limits (0.05 mm), revision-tied absolute offsets, replan |
+| **Team 4** | [Team 4 tests](tests/team4/) | [Adaptive seam tracking](docs/teams/team4_adaptive.md) | Timestamped seam observations, bounded absolute proposals, Team 6 revalidation and replay |
 | **Team 5** | [`tests/team5/test_team5_vision.py`](tests/team5/test_team5_vision.py) | `src/team5_vision/` | Sensor calibration verification, candidate seam endpoints, geometry extraction |
 | **Team 6** | [`tests/team6/test_team6_planning.py`](tests/team6/test_team6_planning.py) | `src/team6_planning/` | Cartesian waypoints (Approach/Weld/Retreat), IK reachability, clamp collision, revalidation |
 
@@ -115,7 +115,7 @@ python3 scripts/verify_cell_setup.py
 ros2 run ventek_autonomous_welding verify_cell_setup
 ```
 
-### Step 3: Run the Full Test Suite (46 Tests)
+### Step 3: Run the Full Test Suite
 Validate all team logic and integration scenarios:
 ```bash
 # Run pytest directly
