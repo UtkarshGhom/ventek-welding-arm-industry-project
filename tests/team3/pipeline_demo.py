@@ -7,23 +7,21 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-from sklearn.ensemble import IsolationForest
-
 try:
+    from .anomaly_iforest import WeldingAnomalyDetector
     from .defect_lgbm import (
         DEFAULT_DATASET_PATH,
         DEFAULT_SAMPLE_PATH,
-        FEATURE_COLUMNS,
         DefectClassifier,
         extract_features,
         load_jsonl_dataset,
     )
     from .schemas import CellState, ProcessFeedback
 except ImportError:
+    from anomaly_iforest import WeldingAnomalyDetector
     from defect_lgbm import (
         DEFAULT_DATASET_PATH,
         DEFAULT_SAMPLE_PATH,
-        FEATURE_COLUMNS,
         DefectClassifier,
         extract_features,
         load_jsonl_dataset,
@@ -31,48 +29,26 @@ except ImportError:
     from schemas import CellState, ProcessFeedback
 
 
-def fit_fallback_iforest() -> IsolationForest:
-    """Fit the provisional anomaly detector only on GOOD mock windows."""
-    rows: list[dict[str, float]] = []
-    with DEFAULT_DATASET_PATH.open(encoding="utf-8") as source:
-        for line in source:
-            record = json.loads(line)
-            if record["label"] == "GOOD":
-                rows.append(extract_features(record))
-    if not rows:
-        raise ValueError("No GOOD windows available to fit IsolationForest")
-
-    detector = IsolationForest(
-        n_estimators=100,
-        contamination=0.05,
-        random_state=42,
-    )
-    detector.fit([[row[column] for column in FEATURE_COLUMNS] for row in rows])
-    return detector
-
-
-def build_models() -> tuple[IsolationForest, DefectClassifier]:
+def build_models() -> tuple[WeldingAnomalyDetector, DefectClassifier]:
     """Load shared mock training data and fit both demo models."""
     features, labels = load_jsonl_dataset()
-    detector = fit_fallback_iforest()
+    detector = WeldingAnomalyDetector().fit_normal_windows(_load_records())
     classifier = DefectClassifier(features, labels)
     return detector, classifier
 
 
 def run_window(
     cell_state: CellState,
-    iforest: IsolationForest,
+    detector: WeldingAnomalyDetector,
     clf: DefectClassifier,
 ) -> ProcessFeedback:
     """Run a single validated mock state through anomaly and defect models."""
     started = time.perf_counter()
     feature_values = extract_features(cell_state.model_dump())
-    feature_row = [[feature_values[column] for column in FEATURE_COLUMNS]]
-    anomaly_prediction = int(iforest.predict(feature_row)[0])
-    anomaly_score = float(iforest.decision_function(feature_row)[0])
+    anomaly_result = detector.score_window(cell_state)
     classification = clf.predict_one(feature_values)
     defect_class = classification["defect_classification"]
-    is_anomaly = anomaly_prediction == -1
+    is_anomaly = anomaly_result["anomaly_flag"]
 
     if not is_anomaly:
         recommended_action = "MAINTAIN"
@@ -115,8 +91,8 @@ def run_window(
         features=feature_values,
         anomaly={
             "status": "ANOMALY" if is_anomaly else "NORMAL",
-            "detector": "IsolationForest_fallback",
-            "score": -anomaly_score,
+            "detector": "WeldingAnomalyDetector",
+            "score": anomaly_result["anomaly_score"],
             "inference_latency_ms": 0.0,
         },
         predictions={
@@ -140,7 +116,7 @@ def run_window(
         },
         model={
             "defect_classifier": "LightGBM",
-            "anomaly_detector": "IsolationForest_fallback",
+            "anomaly_detector": "WeldingAnomalyDetector",
         },
         path_deviation_vector=path_deviation,
     )
