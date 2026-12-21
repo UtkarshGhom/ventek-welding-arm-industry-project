@@ -1,0 +1,20 @@
+{
+  "n_windows": 100,
+  "threshold_good_p95_mse": 0.25380113571882246,
+  "precision": 0.8333,
+  "recall": 1.0,
+  "f1": 0.9091,
+  "false_positives": 4,
+  "avg_cpu_latency_ms": 0.3509,
+  "within_50ms_budget": true,
+  "norm_mean": [
+    179.89425659179688,
+    22.494487762451172
+  ],
+  "norm_std": [
+    3.025280475616455,
+    0.2952243685722351
+  ],
+  "latent_dim": 8,
+  "seq_len": 50
+}
