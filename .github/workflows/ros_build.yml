@@ -1,0 +1,40 @@
+name: ROS 2 Humble Build & Team 3 Node Check
+
+on:
+  push:
+    branches: [main, Team3, "team3-*"]
+  pull_request:
+    branches: [main, Team3, "team3-*"]
+
+jobs:
+  ros2-humble-build:
+    runs-on: ubuntu-22.04
+    container:
+      image: osrf/ros:humble-desktop
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Phase 1 Python dependencies
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends python3-pip
+          pip3 install --no-cache-dir -r requirements.txt
+
+      - name: Build ROS 2 package with colcon
+        run: |
+          source /opt/ros/humble/setup.bash
+          mkdir -p /tmp/ros_ws/src
+          ln -s "$GITHUB_WORKSPACE" /tmp/ros_ws/src/ventek_autonomous_welding
+          cd /tmp/ros_ws
+          colcon build --packages-select ventek_autonomous_welding --symlink-install
+
+      - name: Verify Team 3 tests & ROS 2 node CLI
+        env:
+          PYTHONPATH: .
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+        run: |
+          source /opt/ros/humble/setup.bash
+          source /tmp/ros_ws/install/setup.bash
+          python3 -m pytest tests/team3/ --ignore=tests/team3/Phase2
+          python3 tests/team3/ros2_node.py --help
+

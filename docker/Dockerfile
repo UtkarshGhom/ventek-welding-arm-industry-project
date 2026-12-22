@@ -55,11 +55,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     mesa-utils \
     && rm -rf /var/lib/apt/lists/*
 
-# 3. Install Python dependencies for data contracts & CAD/mesh checks
-RUN pip3 install --no-cache-dir \
-    jsonschema \
-    trimesh \
-    numpy
+# 3. Install Python dependencies (single source of truth: requirements.txt)
+COPY requirements.txt /tmp/requirements.txt
+RUN pip3 install --no-cache-dir -r /tmp/requirements.txt
 
 # 4. Create non-root developer user with matching host UID/GID
 ARG USERNAME=ventek

@@ -6,10 +6,12 @@ from .contracts import (
     WeldingWindow,
     ProcessFeedback,
 )
+from .phase1_pipeline import Phase1WeldingPipeline
 
 __all__ = [
     "MultimodalAnalytics",
     "RollingWindowAdapter",
+    "Phase1WeldingPipeline",
     "CellStateMessage",
     "WeldingWindow",
     "ProcessFeedback",

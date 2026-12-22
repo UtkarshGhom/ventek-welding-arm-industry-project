@@ -8,16 +8,56 @@ Follows VENTEK Consolidated Architecture Baseline v0.1.
 import datetime
 from typing import Dict, Any, List, Optional
 
+from .adapter import RollingWindowAdapter
+from .contracts import ProcessFeedback, WeldingWindow
+
+
 class MultimodalAnalytics:
     """
     Ingests synchronized telemetry and produces advisory feedback.
-    Enforces truth-in-advertising: quality predictions remain null/NOT_AVAILABLE
-    until labelled real weld outcomes exist.
+    - analyze(cell_state): baseline single-message rule path (predictions remain NOT_AVAILABLE).
+    - ingest_message(cell_state) / analyze_window(window): Phase 1 rolling 50-sample ML+SHAP pipeline.
     """
 
-    def __init__(self, max_stale_seconds: float = 5.0):
+    def __init__(
+        self,
+        max_stale_seconds: float = 5.0,
+        max_inter_sample_gap_seconds: Optional[float] = None,
+    ):
         self.seq = 0
         self.max_stale_seconds = max_stale_seconds
+        self.adapter = RollingWindowAdapter(
+            max_inter_sample_gap_seconds=max_inter_sample_gap_seconds
+        )
+        self._phase1_pipeline: Optional[Any] = None
+
+    def _get_phase1_pipeline(self) -> Any:
+        if self._phase1_pipeline is None:
+            from .phase1_pipeline import Phase1WeldingPipeline
+
+            self._phase1_pipeline = Phase1WeldingPipeline()
+        return self._phase1_pipeline
+
+    def analyze_window(
+        self,
+        window: WeldingWindow,
+        context: Optional[Dict[str, float]] = None,
+    ) -> ProcessFeedback:
+        """Run Phase 1 ML + SHAP pipeline on a 50-sample WeldingWindow."""
+        self.seq += 1
+        pipeline = self._get_phase1_pipeline()
+        return pipeline.evaluate_window(window, seq=self.seq, context=context)
+
+    def ingest_message(
+        self,
+        cell_state: Dict[str, Any],
+        context: Optional[Dict[str, float]] = None,
+    ) -> Optional[ProcessFeedback]:
+        """Push one Team 2 message into RollingWindowAdapter; analyze once 50 samples exist."""
+        window = self.adapter.add_message(cell_state)
+        if window is None:
+            return None
+        return self.analyze_window(window, context=context)
 
     def get_timestamp_utc(self) -> str:
         return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")

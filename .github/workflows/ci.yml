@@ -1,0 +1,37 @@
+name: Python CI (Track A / Phase 1)
+
+on:
+  push:
+    branches: [main, Team3, "team3-*"]
+  pull_request:
+    branches: [main, Team3, "team3-*"]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Phase 1 dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit and integration tests (excluding Phase 2)
+        env:
+          PYTHONPATH: .
+        run: |
+          pytest tests/ integration/tests/ --ignore=tests/team3/Phase2
+
+      - name: Run integration pipeline smoke check
+        env:
+          PYTHONPATH: .
+        run: |
+          python scripts/run_integration_pipeline.py
+
