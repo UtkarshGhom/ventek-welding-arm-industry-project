@@ -88,11 +88,6 @@ class ProcessFeedback(StrictModel):
     )
 
 
-class MockWeldingRecord(StrictModel):
-    """Training/demo wrapper; label is mock-only, never runtime input."""
-
-    cell_state: CellState
-    label: DefectLabel
 
 class MockWeldingRecord(CellState):
     """Training/demo record with a mock-only defect label."""
