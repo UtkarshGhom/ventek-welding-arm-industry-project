@@ -1,0 +1,140 @@
+{
+  "model": "DualBranchCNN+LSTM",
+  "rnn_type": "lstm",
+  "use_geometry": true,
+  "signals": [
+    "current_samples_a",
+    "voltage_samples_v",
+    "gap_width_mm",
+    "tracking_error_mm"
+  ],
+  "n_windows": 100,
+  "holdout_train_size": 80,
+  "holdout_val_size": 20,
+  "accuracy": 1.0,
+  "macro_f1": 1.0,
+  "per_class_metrics": {
+    "GOOD": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 16.0
+    },
+    "BURN_THROUGH": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 2.0
+    },
+    "POROSITY": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 1.0
+    },
+    "UNDERCUT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 1.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      16,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      2,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1
+    ]
+  ],
+  "cv_summary": {
+    "n_folds": 5,
+    "accuracy_mean": 1.0,
+    "accuracy_std": 0.0,
+    "macro_f1_mean": 1.0,
+    "macro_f1_std": 0.0,
+    "folds": [
+      {
+        "fold": 1,
+        "accuracy": 1.0,
+        "macro_f1": 1.0
+      },
+      {
+        "fold": 2,
+        "accuracy": 1.0,
+        "macro_f1": 1.0
+      },
+      {
+        "fold": 3,
+        "accuracy": 1.0,
+        "macro_f1": 1.0
+      },
+      {
+        "fold": 4,
+        "accuracy": 1.0,
+        "macro_f1": 1.0
+      },
+      {
+        "fold": 5,
+        "accuracy": 1.0,
+        "macro_f1": 1.0
+      }
+    ],
+    "confusion_matrix_sum": [
+      [
+        80,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        7,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        7,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        6
+      ]
+    ]
+  },
+  "cpu_latency_ms": {
+    "mean_ms": 1.1799019998579752,
+    "p95_ms": 1.8692599980568045,
+    "max_ms": 2.6230000003124587,
+    "budget_ms": 50.0,
+    "within_budget": true
+  },
+  "checkpoint_path": "cnn_lstm_phase2.pt",
+  "data_source": "MOCK_SIMULATED",
+  "seed": 42,
+  "epochs": 40,
+  "batch_size": 16
+}
