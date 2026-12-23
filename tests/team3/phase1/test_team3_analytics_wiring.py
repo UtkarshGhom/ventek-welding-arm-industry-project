@@ -3,6 +3,7 @@
 
 import json
 import logging
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -10,11 +11,22 @@ import pytest
 from jsonschema import FormatChecker, validate
 
 from src.team3_multimodal import MultimodalAnalytics, ProcessFeedback
-from tests.team3.phase1.ros2_node import (
-    FALLBACK_TOPICS,
-    Team3PipelineRunner,
-    load_ros2_topics,
-)
+
+_PHASE1_DIR = str(Path(__file__).resolve().parent)
+try:
+    from tests.team3.phase1.ros2_node import (
+        FALLBACK_TOPICS,
+        Team3PipelineRunner,
+        load_ros2_topics,
+    )
+except ModuleNotFoundError:
+    if _PHASE1_DIR not in sys.path:
+        sys.path.insert(0, _PHASE1_DIR)
+    from ros2_node import (
+        FALLBACK_TOPICS,
+        Team3PipelineRunner,
+        load_ros2_topics,
+    )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 

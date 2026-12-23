@@ -25,7 +25,7 @@ setup(
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml", "model.config"]),
     ] + extra_files,
-    install_requires=["setuptools", "jsonschema"],
+    install_requires=["setuptools", "jsonschema", "pydantic>=2.0"],
     zip_safe=True,
     maintainer="Utkarsh",
     maintainer_email="utkarsh@ventek.com",

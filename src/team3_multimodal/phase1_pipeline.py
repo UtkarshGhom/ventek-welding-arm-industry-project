@@ -318,6 +318,11 @@ class Phase1WeldingPipeline:
         wire_feed_speed_mpm = float(ctx.get("wire_feed_speed_mpm", 5.5))
         linear_velocity_mms = float(ctx.get("linear_velocity_mms", spd_mean * 1000.0))
         tracking_error_mm = float(ctx.get("tracking_error_mm", 0.0))
+        defaulted_ctx = [
+            key
+            for key in ("gap_width_mm", "temperature_c", "wire_feed_speed_mpm", "tracking_error_mm")
+            if key not in ctx
+        ]
 
         if_vec = extract_if_vector(curr_vals, volt_vals, gap_width_mm=gap_width_mm)
         anomaly_status, anomaly_score = self._score_iforest(if_vec)
@@ -361,6 +366,8 @@ class Phase1WeldingPipeline:
             f"LightGBM={defect_class} (p_defect={defect_prob:.3f}), "
             f"top_shap={top_feat} ({shap_val:.3f})"
         )
+        if defaulted_ctx:
+            advisory_reason += f"; defaulted_context={','.join(defaulted_ctx)}"
 
         return ProcessFeedback(
             timestamp=window.window_end,

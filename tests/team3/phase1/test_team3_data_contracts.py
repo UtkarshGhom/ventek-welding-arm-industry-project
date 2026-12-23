@@ -1,11 +1,21 @@
 
 """Tests for Team 3 data contracts and synthetic telemetry generation."""
 
+import sys
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
-from schemas import CellState, DefectLabel, MockWeldingRecord
-from mock_input import generate_dataset
+_PHASE1_DIR = str(Path(__file__).resolve().parent)
+try:
+    from tests.team3.phase1.schemas import CellState, DefectLabel, MockWeldingRecord
+    from tests.team3.phase1.mock_input import generate_dataset
+except ModuleNotFoundError:
+    if _PHASE1_DIR not in sys.path:
+        sys.path.insert(0, _PHASE1_DIR)
+    from schemas import CellState, DefectLabel, MockWeldingRecord
+    from mock_input import generate_dataset
 
 
 def test_generated_dataset_has_expected_size_and_labels():
