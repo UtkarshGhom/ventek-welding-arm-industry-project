@@ -342,6 +342,8 @@ def train_one_split(
     lr: float,
     seed: int,
     device: torch.device,
+    train_noise_std: float = 0.0,
+    train_drop_prob: float = 0.0,
     verbose: bool = True,
 ) -> dict[str, Any]:
     """Train and evaluate one train/val split with leak-free normalization."""
@@ -399,6 +401,36 @@ def train_one_split(
             batch_vol = batch_vol.to(device)
             batch_y = batch_y.to(device)
             geom_input = batch_geom.to(device) if use_geometry else None
+
+            if train_noise_std > 0.0:
+                batch_cur = batch_cur + torch.randn_like(batch_cur) * train_noise_std
+                batch_vol = batch_vol + torch.randn_like(batch_vol) * train_noise_std
+                if geom_input is not None:
+                    geom_input = (
+                        geom_input + torch.randn_like(geom_input) * train_noise_std
+                    )
+
+            if train_drop_prob > 0.0:
+                n_channels = 3 if geom_input is not None else 2
+                bsz = batch_cur.size(0)
+                drop_mask = torch.rand(bsz, device=device) < train_drop_prob
+                if torch.any(drop_mask):
+                    drop_choice = torch.randint(
+                        0, n_channels, (bsz,), device=device
+                    )
+                    cur_drop = drop_mask & (drop_choice == 0)
+                    vol_drop = drop_mask & (drop_choice == 1)
+                    if torch.any(cur_drop):
+                        batch_cur = batch_cur.clone()
+                        batch_cur[cur_drop] = 0.0
+                    if torch.any(vol_drop):
+                        batch_vol = batch_vol.clone()
+                        batch_vol[vol_drop] = 0.0
+                    if geom_input is not None:
+                        geom_drop = drop_mask & (drop_choice == 2)
+                        if torch.any(geom_drop):
+                            geom_input = geom_input.clone()
+                            geom_input[geom_drop] = 0.0
 
             optimizer.zero_grad()
             logits = model(batch_cur, batch_vol, geom_input)
@@ -559,10 +591,28 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--val-size", type=float, default=0.2)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument(
+        "--train-noise-std",
+        type=float,
+        default=0.0,
+        help="Std dev of zero-mean Gaussian noise applied during training only.",
+    )
+    parser.add_argument(
+        "--train-drop-prob",
+        type=float,
+        default=0.0,
+        help="Probability of dropping one random sensor channel per sample during training only.",
+    )
+    parser.add_argument(
         "--save-weights",
         type=Path,
         default=None,
         help="Output path for trained checkpoint under tests/team3/phase2/.",
+    )
+    parser.add_argument(
+        "--metrics-path",
+        type=Path,
+        default=None,
+        help="Output path for metrics JSON under tests/team3/Phase2/.",
     )
     return parser
 
@@ -578,20 +628,42 @@ def main() -> None:
         if args.data is not None
         else repo_root / "data" / "mock" / "team3_welding_windows.jsonl"
     )
+    is_aug = (args.train_noise_std > 0.0) or (args.train_drop_prob > 0.0)
+    default_ckpt_name = (
+        f"cnn_{args.rnn_type}_phase2_aug.pt"
+        if is_aug
+        else f"cnn_{args.rnn_type}_phase2.pt"
+    )
+    default_metrics_name = (
+        f"cnn_{args.rnn_type}_aug_metrics.json"
+        if is_aug
+        else "cnn_lstm_metrics.json"
+    )
+    default_cm_name = (
+        f"cnn_{args.rnn_type}_aug_confusion_matrix.png"
+        if is_aug
+        else "cnn_lstm_confusion_matrix.png"
+    )
+
     save_path = (
         args.save_weights
         if args.save_weights is not None
-        else phase2_dir / f"cnn_{args.rnn_type}_phase2.pt"
+        else phase2_dir / default_ckpt_name
     )
-    metrics_path = phase2_dir / "cnn_lstm_metrics.json"
-    cm_path = phase2_dir / "cnn_lstm_confusion_matrix.png"
+    metrics_path = (
+        args.metrics_path
+        if args.metrics_path is not None
+        else phase2_dir / default_metrics_name
+    )
+    cm_path = phase2_dir / default_cm_name
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Data: {data_path}")
     print(
         f"Model: DualBranchCNN + {args.rnn_type.upper()} | "
         f"use_geometry={args.use_geometry} | cv_folds={args.cv_folds} | "
-        f"device={device}"
+        f"train_noise_std={args.train_noise_std} | "
+        f"train_drop_prob={args.train_drop_prob} | device={device}"
     )
 
     cur_raw, vol_raw, geom_raw, y = load_welding_jsonl(
@@ -622,6 +694,8 @@ def main() -> None:
                 lr=args.lr,
                 seed=args.seed + fold_idx,
                 device=device,
+                train_noise_std=args.train_noise_std,
+                train_drop_prob=args.train_drop_prob,
                 verbose=False,
             )
             fold_results.append(
@@ -678,6 +752,8 @@ def main() -> None:
         lr=args.lr,
         seed=args.seed,
         device=device,
+        train_noise_std=args.train_noise_std,
+        train_drop_prob=args.train_drop_prob,
         verbose=True,
     )
 
@@ -724,6 +800,8 @@ def main() -> None:
         "seed": args.seed,
         "epochs": args.epochs,
         "batch_size": args.batch_size,
+        "train_noise_std": args.train_noise_std,
+        "train_drop_prob": args.train_drop_prob,
     }
     torch.save(checkpoint, save_path)
     print(f"\nSaved checkpoint: {save_path}")
@@ -759,6 +837,8 @@ def main() -> None:
         "seed": args.seed,
         "epochs": args.epochs,
         "batch_size": args.batch_size,
+        "train_noise_std": args.train_noise_std,
+        "train_drop_prob": args.train_drop_prob,
     }
     with metrics_path.open("w", encoding="utf-8") as f:
         json.dump(metrics_payload, f, indent=2)
