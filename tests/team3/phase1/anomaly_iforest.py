@@ -280,7 +280,7 @@ class WeldingAnomalyDetector:
 
 
 if __name__ == "__main__":
-    repo_root = Path(__file__).resolve().parents[2]
+    repo_root = Path(__file__).resolve().parents[3]
     jsonl_path = repo_root / "data" / "mock" / "team3_welding_windows.jsonl"
 
     records: list[dict[str, Any]] = []

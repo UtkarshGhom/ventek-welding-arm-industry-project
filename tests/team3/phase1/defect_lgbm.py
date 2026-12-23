@@ -28,7 +28,7 @@ FEATURE_COLUMNS = [
     "tracking_error_mm",
 ]
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DATASET_PATH = REPOSITORY_ROOT / "data/mock/team3_welding_windows.jsonl"
 DEFAULT_SAMPLE_PATH = REPOSITORY_ROOT / "data/mock/team3_cell_state_sample.json"
 

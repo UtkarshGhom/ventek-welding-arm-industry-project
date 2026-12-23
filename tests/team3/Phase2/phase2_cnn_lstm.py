@@ -562,7 +562,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--save-weights",
         type=Path,
         default=None,
-        help="Output path for trained checkpoint under tests/team3/Phase2/.",
+        help="Output path for trained checkpoint under tests/team3/phase2/.",
     )
     return parser
 

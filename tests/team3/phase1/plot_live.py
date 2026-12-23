@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import List, Optional
 
 TEAM3_DIR = Path(__file__).resolve().parent
-REPO_ROOT = TEAM3_DIR.parent.parent
+REPO_ROOT = TEAM3_DIR.parents[2]
 for path in (str(TEAM3_DIR), str(REPO_ROOT)):
     if path not in sys.path:
         sys.path.insert(0, path)

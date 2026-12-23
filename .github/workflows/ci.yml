@@ -27,7 +27,7 @@ jobs:
         env:
           PYTHONPATH: .
         run: |
-          pytest tests/ integration/tests/ --ignore=tests/team3/Phase2
+          pytest tests/ integration/tests/ --ignore=tests/team3/phase2
 
       - name: Run integration pipeline smoke check
         env:

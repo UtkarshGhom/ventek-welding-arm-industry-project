@@ -15,7 +15,7 @@ from src.team3_multimodal.contracts import (
 )
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_nominal_feedback_matches_frozen_json_schema():

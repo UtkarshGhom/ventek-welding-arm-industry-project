@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import yaml
 
 TEAM3_DIR = Path(__file__).resolve().parent
-REPO_ROOT = TEAM3_DIR.parent.parent
+REPO_ROOT = TEAM3_DIR.parents[2]
 for path in (str(REPO_ROOT), str(TEAM3_DIR)):
     if path not in sys.path:
         sys.path.insert(0, path)

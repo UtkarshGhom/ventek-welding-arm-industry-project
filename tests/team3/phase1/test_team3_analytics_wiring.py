@@ -10,13 +10,13 @@ import pytest
 from jsonschema import FormatChecker, validate
 
 from src.team3_multimodal import MultimodalAnalytics, ProcessFeedback
-from tests.team3.ros2_node import (
+from tests.team3.phase1.ros2_node import (
     FALLBACK_TOPICS,
     Team3PipelineRunner,
     load_ros2_topics,
 )
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _make_sample(seq: int, base_ts: datetime, current_a: float = 180.0, voltage_v: float = 22.5) -> dict:

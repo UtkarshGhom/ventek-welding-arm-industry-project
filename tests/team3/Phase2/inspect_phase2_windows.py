@@ -358,7 +358,7 @@ def main() -> None:
         parser.error("--limit must be at least 1")
 
     root = repository_root()
-    phase2_dir = root / "tests" / "team3" / "Phase2"
+    phase2_dir = root / "tests" / "team3" / "phase2"
     records = load_records(root / "data" / "mock" / "team3_welding_windows.jsonl")
     scored, model_name, uses_geometry = score_records(records, phase2_dir)
 

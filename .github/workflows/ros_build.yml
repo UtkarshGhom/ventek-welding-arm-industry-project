@@ -35,6 +35,6 @@ jobs:
         run: |
           source /opt/ros/humble/setup.bash
           source /tmp/ros_ws/install/setup.bash
-          python3 -m pytest tests/team3/ --ignore=tests/team3/Phase2
-          python3 tests/team3/ros2_node.py --help
+          python3 -m pytest tests/team3/phase1/
+          python3 tests/team3/phase1/ros2_node.py --help
 
