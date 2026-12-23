@@ -415,7 +415,7 @@ def main() -> None:
 
     root = repo_root()
     team3_dir = root / "tests" / "team3" / "phase1"
-    phase2_dir = root / "tests" / "team3" / "phase2"
+    phase2_dir = root / "tests" / "team3" / "Phase2"
     data_path = root / "data" / "mock" / "team3_welding_windows.jsonl"
     records = load_records(data_path)
 
