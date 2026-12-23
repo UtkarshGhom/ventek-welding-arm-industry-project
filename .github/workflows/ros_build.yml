@@ -11,13 +11,16 @@ jobs:
     runs-on: ubuntu-22.04
     container:
       image: osrf/ros:humble-desktop
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Phase 1 Python dependencies
+      - name: Install Phase 1 Python dependencies & colcon
         run: |
-          apt-get update && apt-get install -y --no-install-recommends python3-pip
+          apt-get update && apt-get install -y --no-install-recommends python3-pip python3-colcon-common-extensions
           pip3 install --no-cache-dir -r requirements.txt
 
       - name: Build ROS 2 package with colcon
