@@ -1,4 +1,5 @@
-name: Python CI (Track A / Phase 1)
+
+name: Python CI (Track A / Phase 1 + Phase 2)
 
 on:
   push:
@@ -9,6 +10,7 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -23,15 +25,31 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run unit and integration tests (excluding Phase 2)
+      - name: Run Phase 1 unit and integration tests
         env:
           PYTHONPATH: .
         run: |
-          pytest tests/ integration/tests/ --ignore=tests/team3/Phase2
+          pytest tests/ integration/tests/ --ignore=tests/team3/Phase2 --ignore=tests/team3/phase2
+
+      - name: Install Phase 2 CPU dependencies
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install "numpy>=1.24,<2.0"
+
+      - name: Run Phase 2 pipeline tests
+        env:
+          PYTHONPATH: .
+        run: |
+          pytest tests/team3/phase2/test_phase2_pipeline.py -v
+
+      - name: Run Phase 2 actual-model smoke test
+        env:
+          PYTHONPATH: .
+        run: |
+          python scripts/phase2_runner_smoke.py
 
       - name: Run integration pipeline smoke check
         env:
           PYTHONPATH: .
         run: |
           python scripts/run_integration_pipeline.py
-
