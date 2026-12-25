@@ -31,13 +31,23 @@ jobs:
           cd /tmp/ros_ws
           colcon build --packages-select ventek_autonomous_welding --symlink-install
 
-      - name: Verify Team 3 tests & ROS 2 node CLI
+
+      - name: Verify Team 3 Phase 1 and Phase 2 ROS nodes
         env:
           PYTHONPATH: .
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
         run: |
           source /opt/ros/humble/setup.bash
           source /tmp/ros_ws/install/setup.bash
+
+          echo "Checking Phase 1 tests..."
           python3 -m pytest tests/team3/phase1/
+
+          echo "Checking Phase 1 ROS node..."
           python3 tests/team3/phase1/ros2_node.py --help
 
+          echo "Checking Phase 2 ROS node syntax..."
+          python3 -m py_compile tests/team3/phase2/ros2_node.py
+
+          echo "Checking Phase 2 ROS node CLI..."
+          python3 tests/team3/phase2/ros2_node.py --help
