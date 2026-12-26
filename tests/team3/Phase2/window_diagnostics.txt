@@ -1,0 +1,107 @@
+Phase 2 diagnostic | CNN+LSTM | scored 100 windows | showing 15 flagged windows
+
+Window 000 | ID 0 | true=UNDERCUT
+  CNN+LSTM: UNDERCUT (93.27% confidence)
+  VAE: ANOMALY | MSE=1.05454 (threshold=0.31391) | current=0.79889, voltage=1.31019
+  Geometry: gap_width_mm mean/max=3.159/3.159; tracking_error_mm mean/max=1.374/1.374
+  Reason: VAE flagged the window because total reconstruction MSE 1.0545 exceeds threshold 0.3139; voltage contributes the larger channel error. CNN+LSTM predicts UNDERCUT (93.3% confidence). UNDERCUT depends on geometry: geometry z-scores (gap, tracking) are +3.34, +3.20. The VAE flagged the sensor signals; it has no geometry input.
+
+--------------------------------------------------------------------------------
+Window 001 | ID 1 | true=BURN_THROUGH
+  CNN+LSTM: BURN_THROUGH (99.61% confidence)
+  VAE: ANOMALY | MSE=261.33474 (threshold=0.31391) | current=448.56528, voltage=74.10421
+  Geometry: gap_width_mm mean/max=2.026/2.026; tracking_error_mm mean/max=0.026/0.026
+  Reason: VAE flagged the window because total reconstruction MSE 261.3347 exceeds threshold 0.3139; current contributes the larger channel error. CNN+LSTM predicts BURN_THROUGH (99.6% confidence).
+
+--------------------------------------------------------------------------------
+Window 002 | ID 2 | true=UNDERCUT
+  CNN+LSTM: UNDERCUT (99.60% confidence)
+  VAE: ANOMALY | MSE=1.15081 (threshold=0.31391) | current=0.94238, voltage=1.35923
+  Geometry: gap_width_mm mean/max=3.735/3.735; tracking_error_mm mean/max=1.350/1.350
+  Reason: VAE flagged the window because total reconstruction MSE 1.1508 exceeds threshold 0.3139; voltage contributes the larger channel error. CNN+LSTM predicts UNDERCUT (99.6% confidence). UNDERCUT depends on geometry: geometry z-scores (gap, tracking) are +5.12, +3.14. The VAE flagged the sensor signals; it has no geometry input.
+
+--------------------------------------------------------------------------------
+Window 003 | ID 3 | true=BURN_THROUGH
+  CNN+LSTM: BURN_THROUGH (99.65% confidence)
+  VAE: ANOMALY | MSE=281.57177 (threshold=0.31391) | current=480.63025, voltage=82.51330
+  Geometry: gap_width_mm mean/max=2.015/2.015; tracking_error_mm mean/max=-0.025/-0.025
+  Reason: VAE flagged the window because total reconstruction MSE 281.5718 exceeds threshold 0.3139; current contributes the larger channel error. CNN+LSTM predicts BURN_THROUGH (99.6% confidence).
+
+--------------------------------------------------------------------------------
+Window 004 | ID 4 | true=POROSITY
+  CNN+LSTM: POROSITY (99.75% confidence)
+  VAE: ANOMALY | MSE=61.33051 (threshold=0.31391) | current=7.06903, voltage=115.59200
+  Geometry: gap_width_mm mean/max=2.014/2.014; tracking_error_mm mean/max=-0.058/-0.058
+  Reason: VAE flagged the window because total reconstruction MSE 61.3305 exceeds threshold 0.3139; voltage contributes the larger channel error. CNN+LSTM predicts POROSITY (99.8% confidence).
+
+--------------------------------------------------------------------------------
+Window 005 | ID 5 | true=POROSITY
+  CNN+LSTM: POROSITY (99.77% confidence)
+  VAE: ANOMALY | MSE=55.29285 (threshold=0.31391) | current=6.16307, voltage=104.42263
+  Geometry: gap_width_mm mean/max=2.015/2.015; tracking_error_mm mean/max=-0.063/-0.063
+  Reason: VAE flagged the window because total reconstruction MSE 55.2928 exceeds threshold 0.3139; voltage contributes the larger channel error. CNN+LSTM predicts POROSITY (99.8% confidence).
+
+--------------------------------------------------------------------------------
+Window 006 | ID 6 | true=UNDERCUT
+  CNN+LSTM: UNDERCUT (99.47% confidence)
+  VAE: ANOMALY | MSE=1.05661 (threshold=0.31391) | current=0.97203, voltage=1.14119
+  Geometry: gap_width_mm mean/max=3.123/3.123; tracking_error_mm mean/max=1.933/1.933
+  Reason: VAE flagged the window because total reconstruction MSE 1.0566 exceeds threshold 0.3139; voltage contributes the larger channel error. CNN+LSTM predicts UNDERCUT (99.5% confidence). UNDERCUT depends on geometry: geometry z-scores (gap, tracking) are +3.23, +4.59. The VAE flagged the sensor signals; it has no geometry input.
+
+--------------------------------------------------------------------------------
+Window 007 | ID 7 | true=UNDERCUT
+  CNN+LSTM: UNDERCUT (99.40% confidence)
+  VAE: ANOMALY | MSE=1.04959 (threshold=0.31391) | current=1.15245, voltage=0.94673
+  Geometry: gap_width_mm mean/max=3.059/3.059; tracking_error_mm mean/max=1.945/1.945
+  Reason: VAE flagged the window because total reconstruction MSE 1.0496 exceeds threshold 0.3139; current contributes the larger channel error. CNN+LSTM predicts UNDERCUT (99.4% confidence). UNDERCUT depends on geometry: geometry z-scores (gap, tracking) are +3.03, +4.62. The VAE flagged the sensor signals; it has no geometry input.
+
+--------------------------------------------------------------------------------
+Window 008 | ID 8 | true=BURN_THROUGH
+  CNN+LSTM: BURN_THROUGH (99.66% confidence)
+  VAE: ANOMALY | MSE=263.61742 (threshold=0.31391) | current=451.22333, voltage=76.01152
+  Geometry: gap_width_mm mean/max=1.988/1.988; tracking_error_mm mean/max=-0.141/-0.141
+  Reason: VAE flagged the window because total reconstruction MSE 263.6174 exceeds threshold 0.3139; current contributes the larger channel error. CNN+LSTM predicts BURN_THROUGH (99.7% confidence).
+
+--------------------------------------------------------------------------------
+Window 009 | ID 9 | true=POROSITY
+  CNN+LSTM: POROSITY (99.77% confidence)
+  VAE: ANOMALY | MSE=69.03589 (threshold=0.31391) | current=9.51426, voltage=128.55753
+  Geometry: gap_width_mm mean/max=1.977/1.977; tracking_error_mm mean/max=-0.030/-0.030
+  Reason: VAE flagged the window because total reconstruction MSE 69.0359 exceeds threshold 0.3139; voltage contributes the larger channel error. CNN+LSTM predicts POROSITY (99.8% confidence).
+
+--------------------------------------------------------------------------------
+Window 010 | ID 10 | true=UNDERCUT
+  CNN+LSTM: UNDERCUT (99.28% confidence)
+  VAE: ANOMALY | MSE=0.92332 (threshold=0.31391) | current=0.85791, voltage=0.98872
+  Geometry: gap_width_mm mean/max=3.205/3.205; tracking_error_mm mean/max=1.173/1.173
+  Reason: VAE flagged the window because total reconstruction MSE 0.9233 exceeds threshold 0.3139; voltage contributes the larger channel error. CNN+LSTM predicts UNDERCUT (99.3% confidence). UNDERCUT depends on geometry: geometry z-scores (gap, tracking) are +3.48, +2.69. The VAE flagged the sensor signals; it has no geometry input.
+
+--------------------------------------------------------------------------------
+Window 011 | ID 11 | true=POROSITY
+  CNN+LSTM: POROSITY (99.75% confidence)
+  VAE: ANOMALY | MSE=57.10183 (threshold=0.31391) | current=6.71032, voltage=107.49334
+  Geometry: gap_width_mm mean/max=1.998/1.998; tracking_error_mm mean/max=-0.139/-0.139
+  Reason: VAE flagged the window because total reconstruction MSE 57.1018 exceeds threshold 0.3139; voltage contributes the larger channel error. CNN+LSTM predicts POROSITY (99.8% confidence).
+
+--------------------------------------------------------------------------------
+Window 012 | ID 12 | true=BURN_THROUGH
+  CNN+LSTM: BURN_THROUGH (99.55% confidence)
+  VAE: ANOMALY | MSE=275.06041 (threshold=0.31391) | current=468.04175, voltage=82.07907
+  Geometry: gap_width_mm mean/max=2.003/2.003; tracking_error_mm mean/max=0.002/0.002
+  Reason: VAE flagged the window because total reconstruction MSE 275.0604 exceeds threshold 0.3139; current contributes the larger channel error. CNN+LSTM predicts BURN_THROUGH (99.6% confidence).
+
+--------------------------------------------------------------------------------
+Window 013 | ID 13 | true=POROSITY
+  CNN+LSTM: POROSITY (99.79% confidence)
+  VAE: ANOMALY | MSE=63.06237 (threshold=0.31391) | current=8.41350, voltage=117.71124
+  Geometry: gap_width_mm mean/max=1.951/1.951; tracking_error_mm mean/max=0.105/0.105
+  Reason: VAE flagged the window because total reconstruction MSE 63.0624 exceeds threshold 0.3139; voltage contributes the larger channel error. CNN+LSTM predicts POROSITY (99.8% confidence).
+
+--------------------------------------------------------------------------------
+Window 014 | ID 14 | true=BURN_THROUGH
+  CNN+LSTM: BURN_THROUGH (99.63% confidence)
+  VAE: ANOMALY | MSE=260.33374 (threshold=0.31391) | current=442.10031, voltage=78.56716
+  Geometry: gap_width_mm mean/max=2.034/2.034; tracking_error_mm mean/max=-0.057/-0.057
+  Reason: VAE flagged the window because total reconstruction MSE 260.3337 exceeds threshold 0.3139; current contributes the larger channel error. CNN+LSTM predicts BURN_THROUGH (99.6% confidence).
+
+--------------------------------------------------------------------------------

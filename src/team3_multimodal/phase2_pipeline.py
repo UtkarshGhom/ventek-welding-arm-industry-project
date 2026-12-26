@@ -1,4 +1,4 @@
-"""Phase 2 VAE + CNN-GRU inference for welding telemetry."""
+"""Phase 2 VAE + CNN-LSTM inference for welding telemetry."""
 
 import json
 import time
@@ -154,9 +154,14 @@ class DualBranchCNNRNN(nn.Module):
 
 
 class Phase2InferencePipeline:
-    """VAE anomaly detection followed by CNN-GRU classification."""
+    """VAE anomaly detection followed by CNN-LSTM classification."""
 
-    def __init__(self, model_dir=None, device="cpu"):
+    def __init__(
+        self,
+        model_dir=None,
+        device="cpu",
+        cnn_checkpoint_name="cnn_lstm_phase2.pt",
+    ):
         default_dir = (
             Path(__file__).resolve().parents[2]
             / "tests"
@@ -172,7 +177,7 @@ class Phase2InferencePipeline:
 
         vae_metrics_path = self.model_dir / "vae_metrics.json"
         vae_checkpoint_path = self.model_dir / "vae_phase2.pt"
-        cnn_checkpoint_path = self.model_dir / "cnn_gru_phase2.pt"
+        cnn_checkpoint_path = self.model_dir / cnn_checkpoint_name
 
         for path in (
             vae_metrics_path,
@@ -189,6 +194,41 @@ class Phase2InferencePipeline:
         self.vae_threshold = float(
             self.vae_metrics["threshold_good_p95_mse"]
         )
+
+        vae_geometry_mean = self.vae_metrics.get("geometry_mean")
+        vae_geometry_std = self.vae_metrics.get("geometry_std")
+        if vae_geometry_mean is not None and vae_geometry_std is not None:
+            self.vae_geometry_mean = np.asarray(
+                vae_geometry_mean,
+                dtype=np.float32,
+            )
+            self.vae_geometry_std = np.asarray(
+                vae_geometry_std,
+                dtype=np.float32,
+            )
+        else:
+            self.vae_geometry_mean = None
+            self.vae_geometry_std = None
+
+        if "geometry_z_threshold" in self.vae_metrics:
+            self.vae_geometry_threshold = float(
+                self.vae_metrics["geometry_z_threshold"]
+            )
+        else:
+            self.vae_geometry_threshold = float("inf")
+
+        if (
+            self.vae_geometry_mean is not None
+            and (
+                self.vae_geometry_mean.shape != (2,)
+                or self.vae_geometry_std is None
+                or self.vae_geometry_std.shape != (2,)
+                or np.any(self.vae_geometry_std <= 0)
+            )
+        ):
+            self.vae_geometry_mean = None
+            self.vae_geometry_std = None
+            self.vae_geometry_threshold = float("inf")
 
         self.vae_mean = np.asarray(
             self.vae_metrics["norm_mean"],
@@ -218,7 +258,7 @@ class Phase2InferencePipeline:
         self.vae.load_state_dict(vae_state)
         self.vae.eval()
 
-        # Load CNN-GRU checkpoint.
+        # Load CNN-LSTM checkpoint.
         checkpoint = torch.load(
             cnn_checkpoint_path,
             map_location=self.device,
@@ -230,7 +270,13 @@ class Phase2InferencePipeline:
         self.window_len = int(checkpoint["window_len"])
 
         if self.window_len != 50:
-            raise ValueError("Expected a 50-sample CNN-GRU checkpoint.")
+            raise ValueError("Expected a 50-sample CNN-LSTM checkpoint.")
+        if str(checkpoint["rnn_type"]).lower() != "lstm":
+            raise ValueError("Expected a locked LSTM Phase 2 checkpoint.")
+        if self.geometry_fields != ["gap_width_mm", "tracking_error_mm"]:
+            raise ValueError(
+                "Expected geometry_fields gap_width_mm and tracking_error_mm."
+            )
 
         self.current_mean = float(checkpoint["current_mean"])
         self.current_std = float(checkpoint["current_std"])
@@ -258,18 +304,18 @@ class Phase2InferencePipeline:
             or self.current_std <= 0
             or self.voltage_std <= 0
         ):
-            raise ValueError("Invalid CNN-GRU normalization metadata.")
+            raise ValueError("Invalid CNN-LSTM normalization metadata.")
 
-        self.cnn_gru = DualBranchCNNRNN(
+        self.cnn_lstm = DualBranchCNNRNN(
             num_classes=len(self.class_names),
             rnn_type=checkpoint["rnn_type"],
             use_geometry=bool(checkpoint["use_geometry"]),
         ).to(self.device)
 
-        self.cnn_gru.load_state_dict(
+        self.cnn_lstm.load_state_dict(
             checkpoint["model_state_dict"]
         )
-        self.cnn_gru.eval()
+        self.cnn_lstm.eval()
 
     @staticmethod
     def _validate_vector(values, name):
@@ -294,7 +340,7 @@ class Phase2InferencePipeline:
         voltage_samples,
         geometry,
     ):
-        """Run VAE anomaly detection and CNN-GRU classification.
+        """Run VAE anomaly detection and CNN-LSTM classification.
 
         geometry must contain:
             gap_width_mm
@@ -354,9 +400,31 @@ class Phase2InferencePipeline:
             ).item()
         )
 
-        is_anomaly = anomaly_score > self.vae_threshold
+        max_geometry_z = 0.0
+        if (
+            self.vae_geometry_mean is not None
+            and self.vae_geometry_std is not None
+            and np.isfinite(self.vae_geometry_threshold)
+        ):
+            geometry_for_z = np.asarray(
+                [
+                    geometry["gap_width_mm"],
+                    geometry["tracking_error_mm"],
+                ],
+                dtype=np.float32,
+            )
+            geometry_z = np.abs(
+                (geometry_for_z - self.vae_geometry_mean)
+                / self.vae_geometry_std
+            )
+            max_geometry_z = float(np.max(geometry_z))
 
-        # Stage 2: CNN-GRU classification.
+        is_anomaly = (
+            anomaly_score > self.vae_threshold
+            or max_geometry_z > self.vae_geometry_threshold
+        )
+
+        # Stage 2: CNN-LSTM classification.
         current_norm = (
             (current - self.current_mean) / self.current_std
         ).astype(np.float32)
@@ -382,7 +450,7 @@ class Phase2InferencePipeline:
             geometry_norm[None, :]
         ).to(self.device)
 
-        logits = self.cnn_gru(
+        logits = self.cnn_lstm(
             current_tensor,
             voltage_tensor,
             geometry_tensor,
@@ -401,6 +469,12 @@ class Phase2InferencePipeline:
         return {
             "anomaly_score": anomaly_score,
             "anomaly_threshold": self.vae_threshold,
+            "geometry_z_threshold": (
+                self.vae_geometry_threshold
+                if np.isfinite(self.vae_geometry_threshold)
+                else None
+            ),
+            "max_geometry_z": max_geometry_z,
             "is_anomaly": bool(is_anomaly),
             "defect_class": self.class_names[predicted_index],
             "confidence": float(

@@ -102,7 +102,18 @@ def import_cnn_definition(path: Path) -> Any:
 
 def load_models(
     phase2_dir: Path,
-) -> tuple[Any, VAE, dict[str, Any], float, np.ndarray, np.ndarray, int]:
+) -> tuple[
+    Any,
+    VAE,
+    dict[str, Any],
+    float,
+    float | None,
+    np.ndarray | None,
+    np.ndarray | None,
+    np.ndarray,
+    np.ndarray,
+    int,
+]:
     vae_metrics = json.loads(
         (phase2_dir / "vae_metrics.json").read_text(encoding="utf-8")
     )
@@ -143,7 +154,37 @@ def load_models(
         raise ValueError("VAE normalization standard deviations must be positive.")
 
     threshold = float(vae_metrics["threshold_good_p95_mse"])
-    return cnn, vae, cnn_checkpoint, threshold, norm_mean, norm_std, seq_len
+    geometry_z_threshold = vae_metrics.get("geometry_z_threshold")
+    geometry_mean = vae_metrics.get("geometry_mean")
+    geometry_std = vae_metrics.get("geometry_std")
+    if geometry_z_threshold is not None and geometry_mean is not None and geometry_std is not None:
+        geometry_z_threshold = float(geometry_z_threshold)
+        vae_geometry_mean = np.asarray(geometry_mean, dtype=np.float32)
+        vae_geometry_std = np.asarray(geometry_std, dtype=np.float32)
+        if (
+            vae_geometry_mean.shape != (2,)
+            or vae_geometry_std.shape != (2,)
+            or np.any(vae_geometry_std <= 0)
+        ):
+            geometry_z_threshold = None
+            vae_geometry_mean = None
+            vae_geometry_std = None
+    else:
+        geometry_z_threshold = None
+        vae_geometry_mean = None
+        vae_geometry_std = None
+    return (
+        cnn,
+        vae,
+        cnn_checkpoint,
+        threshold,
+        geometry_z_threshold,
+        vae_geometry_mean,
+        vae_geometry_std,
+        norm_mean,
+        norm_std,
+        seq_len,
+    )
 
 
 def score_records(
@@ -155,6 +196,9 @@ def score_records(
         vae,
         checkpoint,
         threshold,
+        geometry_z_threshold,
+        vae_geometry_mean,
+        vae_geometry_std,
         vae_mean,
         vae_std,
         vae_seq_len,
@@ -200,13 +244,24 @@ def score_records(
             current_mse = float(channel_mse[0].item())
             voltage_mse = float(channel_mse[1].item())
             total_mse = (current_mse + voltage_mse) / 2.0
-            vae_anomaly = total_mse > threshold
-
             gap = numeric_series(record, "gap_width_mm")
             tracking = numeric_series(record, "tracking_error_mm")
             geometry = np.asarray(
                 [float(np.mean(gap)), float(np.mean(tracking))],
                 dtype=np.float32,
+            )
+            max_geometry_z = 0.0
+            if geometry_z_threshold is not None:
+                geometry_z = np.abs(
+                    (geometry - vae_geometry_mean) / vae_geometry_std
+                )
+                max_geometry_z = float(np.max(geometry_z))
+            vae_anomaly = (
+                total_mse > threshold
+                or (
+                    geometry_z_threshold is not None
+                    and max_geometry_z > geometry_z_threshold
+                )
             )
             normalized_current = (current - current_mean) / current_std
             normalized_voltage = (voltage - voltage_mean) / voltage_std
@@ -246,6 +301,8 @@ def score_records(
                     "current_mse": current_mse,
                     "voltage_mse": voltage_mse,
                     "threshold": threshold,
+                    "geometry_z_threshold": geometry_z_threshold,
+                    "max_geometry_z": max_geometry_z,
                     "gap_mean": float(np.mean(gap)),
                     "gap_max": float(np.max(gap)),
                     "tracking_mean": float(np.mean(tracking)),

@@ -212,6 +212,25 @@ def evaluate_vae(
     mean = np.asarray(notebook_metrics["norm_mean"], dtype=np.float32)
     std = np.asarray(notebook_metrics["norm_std"], dtype=np.float32)
     threshold = float(notebook_metrics["threshold_good_p95_mse"])
+    geometry_z_threshold = notebook_metrics.get("geometry_z_threshold")
+    geometry_mean = notebook_metrics.get("geometry_mean")
+    geometry_std = notebook_metrics.get("geometry_std")
+    if geometry_z_threshold is not None and geometry_mean is not None and geometry_std is not None:
+        geometry_z_threshold = float(geometry_z_threshold)
+        vae_geometry_mean = np.asarray(geometry_mean, dtype=np.float32)
+        vae_geometry_std = np.asarray(geometry_std, dtype=np.float32)
+        if (
+            vae_geometry_mean.shape != (2,)
+            or vae_geometry_std.shape != (2,)
+            or np.any(vae_geometry_std <= 0)
+        ):
+            geometry_z_threshold = None
+            vae_geometry_mean = None
+            vae_geometry_std = None
+    else:
+        geometry_z_threshold = None
+        vae_geometry_mean = None
+        vae_geometry_std = None
     labels: list[str] = []
     predictions: list[str] = []
     latencies: list[float] = []
@@ -239,7 +258,28 @@ def evaluate_vae(
 
             label = str(record.get("label", "UNKNOWN")).upper()
             labels.append(label)
-            predicted = "DEFECT" if mse > threshold else "GOOD"
+            max_geometry_z = 0.0
+            if geometry_z_threshold is not None:
+                geometry_values = np.asarray(
+                    [
+                        record.get("gap_width_mm", 0.0),
+                        record.get("tracking_error_mm", 0.0),
+                    ],
+                    dtype=np.float32,
+                )
+                geometry_z = np.abs(
+                    (geometry_values - vae_geometry_mean) / vae_geometry_std
+                )
+                max_geometry_z = float(np.max(geometry_z))
+            predicted = (
+                "DEFECT"
+                if mse > threshold
+                or (
+                    geometry_z_threshold is not None
+                    and max_geometry_z > geometry_z_threshold
+                )
+                else "GOOD"
+            )
             predictions.append(predicted)
             if label == "UNDERCUT" and predicted == "GOOD":
                 missed_under_cut.append(index)

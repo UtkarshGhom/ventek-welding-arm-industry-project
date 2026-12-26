@@ -226,7 +226,7 @@ if RCLPY_AVAILABLE:
                     "seq": seq,
                     "is_anomaly": True,
                     "anomaly_score": prediction.get("anomaly_score"),
-                    "threshold": prediction.get("threshold"),
+                    "threshold": prediction.get("anomaly_threshold"),
                     "defect_class": prediction.get("defect_class"),
                     "confidence": prediction.get("confidence"),
                     "model_source": prediction.get("model_source"),
