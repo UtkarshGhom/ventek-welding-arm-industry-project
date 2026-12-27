@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ventek-cell"
+version = "0.1.0"
+description = "VENTEK Team 2 autonomous welding workcell orchestration, safety, and simulation package."
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.0",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "jsonschema>=4.0",
+]
+
+[tool.setuptools]
+package-dir = { "ventek_cell" = "." }
+packages = [
+    "ventek_cell",
+    "ventek_cell.schemas",
+    "ventek_cell.core",
+    "ventek_cell.adapters",
+    "ventek_cell.ros_node",
+    "ventek_cell.observability",
+]
+
+[tool.setuptools.package-data]
+ventek_cell = ["config/*.yaml"]
+
+[tool.pytest.ini_options]
+pythonpath = [".."]
+testpaths = ["tests"]

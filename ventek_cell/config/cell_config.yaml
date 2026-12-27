@@ -1,0 +1,169 @@
+# ============================================================================
+# VENTEK Team 2 (ventek_cell) — Centralized Workcell Configuration
+# ============================================================================
+# Derived from existing monorepo configs (read-only sources):
+#   - ventek_autonomous_welding/config/robot_config.yaml
+#   - ventek_autonomous_welding/config/safety_limits.yaml
+#   - ventek_autonomous_welding/config/system_config.yaml
+#   - ventek_autonomous_welding/config/ros2_topics.yaml
+# ============================================================================
+
+schema_version: "0.1"
+profile: "simulation"
+cell_name: "ventek_welding_cell"
+
+# Consolidated baseline TF chain:
+#   camera_optical -> assembly_world -> robot_base -> robot_flange -> welding_tcp
+# Mapping vs. ventek_autonomous_welding/config/system_config.yaml:
+#   world:        assembly_world  <-> world
+#   robot_base:   robot_base      <-> robot_base_link
+#   robot_flange: robot_flange    <-> (not listed in system_config.yaml)
+#   tcp:          welding_tcp     <-> welding_torch_tip
+#   camera:       camera_optical  <-> camera_link
+#   fixture_base: fixture_base    <-> fixture_base_link
+frames:
+  world: "assembly_world"
+  robot_base: "robot_base"
+  robot_flange: "robot_flange"
+  tcp: "welding_tcp"
+  camera: "camera_optical"
+  fixture_base: "fixture_base"
+  default_state_frame: "robot_base"
+
+units:
+  position: "m"
+  angle: "rad"
+  time: "s"
+  quaternion_order: "xyzw"
+
+# Values from ventek_autonomous_welding/config/robot_config.yaml
+# and ventek_autonomous_welding/config/safety_limits.yaml.
+# Joint naming standardized on joint_1..joint_6 (see memory.md).
+robot:
+  name: "welding_robot"
+  manufacturer: "KUKA"
+  model: "KR 6 R900"
+  dof: 6
+  joint_names:
+    - "joint_1"
+    - "joint_2"
+    - "joint_3"
+    - "joint_4"
+    - "joint_5"
+    - "joint_6"
+  home_position_rad: [0.0, -1.571, 1.571, 0.0, 0.0, 0.0]
+  joint_limits_rad:
+    joint_1: { min: -2.967, max: 2.967 }
+    joint_2: { min: -2.094, max: 2.094 }
+    joint_3: { min: -2.356, max: 2.356 }
+    joint_4: { min: -3.491, max: 3.491 }
+    joint_5: { min: -2.094, max: 2.094 }
+    joint_6: { min: -6.283, max: 6.283 }
+  joint_limit_margin_rad: 0.087
+  max_joint_velocities_rad_s:
+    joint_1: 3.49
+    joint_2: 3.49
+    joint_3: 3.49
+    joint_4: 6.11
+    joint_5: 6.11
+    joint_6: 8.73
+  max_joint_accelerations_rad_s2:
+    joint_1: 10.0
+    joint_2: 10.0
+    joint_3: 10.0
+    joint_4: 15.0
+    joint_5: 15.0
+    joint_6: 20.0
+  max_tcp_velocity_m_s: 1.0
+  max_tcp_acceleration_m_s2: 5.0
+  welding_max_tcp_velocity_m_s: 0.05
+  tcp_offset_m:
+    x: 0.0
+    y: 0.0
+    z: 0.2
+  tool_weight_kg: 3.5
+
+# Converted from robot_config.yaml (360 deg range floored strictly inside [-pi, +pi],
+# 30 deg/s max) and system_config.yaml (10.0 deg/s default fixture rotation speed).
+fixture:
+  name: "welding_fixture"
+  type: "rotary"
+  axes: 1
+  angle_min_rad: -3.141592
+  angle_max_rad: 3.141592
+  max_rotation_speed_rad_s: 0.523599
+  default_rotation_speed_rad_s: 0.174533
+  position_relative_to_robot_m:
+    x: 0.8
+    y: 0.0
+    z: 0.3
+
+# From ventek_autonomous_welding/config/robot_config.yaml
+clamps:
+  type: "pneumatic"
+  count: 4
+  actuation_time_s: 0.5
+  require_all_locked_for_weld: true
+
+# Communication timeouts from safety_limits.yaml; cell operation timeouts defined for Team 2.
+timeouts_s:
+  heartbeat_timeout_s: 1.0
+  plc_timeout_s: 0.5
+  command_timeout_s: 5.0
+  sensor_stale_timeout_s: 0.5
+  command_freshness_max_age_s: 2.0
+  scan_timeout_s: 10.0
+  fixture_rotation_timeout_s: 15.0
+  arc_on_timeout_s: 5.0
+  max_weld_time_s: 300.0
+  estop_deceleration_time_s: 0.5
+
+# Safety policies and envelopes from safety_limits.yaml and system_config.yaml.
+safety:
+  require_manual_reset_after_estop: true
+  require_manual_reset_after_collision: true
+  require_manual_reset_after_plc_fault: true
+  allow_auto_resume_from_fault: false
+  plc_read_only: true
+  reject_unvalidated_ai_commands: true
+  workspace_cylinder:
+    radius_m: 0.9
+    height_m: 1.5
+    base_height_m: 0.0
+  workspace_box_m:
+    x_min: -1.5
+    x_max: 1.5
+    y_min: -1.5
+    y_max: 1.5
+    z_min: 0.0
+    z_max: 2.0
+  welding_limits:
+    max_current_A: 400.0
+    max_voltage_V: 35.0
+    max_temperature_C: 800.0
+  collision_min_clearance_m: 0.01
+  robot_padding_m: 0.005
+  max_joint_velocity_scale: 0.8
+  collision_check_rate_hz: 100
+  hold_position_after_stop: true
+  check_self_collision: true
+  check_environment_collision: true
+  fault_response:
+    sensor_failure: "pause_and_alert"
+    communication_loss: "safe_stop"
+    collision_detected: "emergency_stop"
+    joint_limit_approach: "decelerate_and_stop"
+    temperature_exceeded: "pause_and_alert"
+
+# Metadata only in Phase 1 (no rclpy dependency).
+# Note: ventek_autonomous_welding/config/ros2_topics.yaml defines namespaced topics
+# under /ventek/cell/* (/ventek/cell/robot_state at 100 Hz, /ventek/cell/fixture_state
+# at 10 Hz, /ventek/cell/execution_status at 10 Hz); reconcile before Phase 5.
+ros_bridge:
+  state_topic: "/cell/state"
+  publish_rate_hz: 10.0
+  use_sim_time: true
+
+observability:
+  log_directory: "data/logs/ventek_cell"
+  jsonl_filename: "cell_events.jsonl"
