@@ -54,6 +54,8 @@ class ReasonCode(str, Enum):
     STALE_TRANSFORM = "STALE_TRANSFORM"
     INVALID_CALIBRATION = "INVALID_CALIBRATION"
     INSUFFICIENT_DEPTH_COVERAGE = "INSUFFICIENT_DEPTH_COVERAGE"
+    INVALID_POINT_CLOUD = "INVALID_POINT_CLOUD"
+    ALREADY_TRANSFORMED = "ALREADY_TRANSFORMED"
 
 
 class CaptureError(ValueError):
@@ -324,6 +326,61 @@ _STATUS_SEVERITY = (
 )
 
 
+def worst_status(*records: CalibrationRecord) -> CalibrationStatus:
+    """A result is only as well calibrated as its worst input."""
+    return max((record.status for record in records), key=_STATUS_SEVERITY.index)
+
+
+def check_sensor_pose(
+    sensor_frame: Frame,
+    time: CaptureTime,
+    world_from_sensor: Optional[RigidTransform],
+    limits: ObservationLimits,
+) -> None:
+    """Refuse a pose that is missing, stale, on another clock or between wrong frames."""
+    if world_from_sensor is None:
+        raise CaptureError(
+            ReasonCode.MISSING_TRANSFORM,
+            "no capture-time sensor pose; identity is never assumed",
+        )
+    _require_type(
+        world_from_sensor, RigidTransform, "world_from_sensor", ReasonCode.INVALID_TRANSFORM
+    )
+    code = ReasonCode.INVALID_FRAME
+    if sensor_frame.convention is not FrameConvention.OPTICAL:
+        raise CaptureError(code, "depth images must be expressed in an optical frame")
+    if sensor_frame.frame_id in limits.known_body_frames:
+        raise CaptureError(
+            code, f"{sensor_frame.frame_id!r} is a body frame, not an optical frame"
+        )
+    if world_from_sensor.child != sensor_frame:
+        raise CaptureError(code, "transform child does not match the sensor frame")
+    if world_from_sensor.parent != Frame(limits.world_frame, FrameConvention.WORLD):
+        raise CaptureError(
+            code, f"transform parent must be the world frame {limits.world_frame!r}"
+        )
+    skew = abs(time.ns_since(world_from_sensor.time))
+    if skew > limits.max_transform_skew_ns:
+        raise CaptureError(
+            ReasonCode.STALE_TRANSFORM, f"sensor pose is {skew} ns away from the capture"
+        )
+
+
+def check_calibration_origin(source_type: SourceType, *records: CalibrationRecord) -> None:
+    """Refuse physical calibration claims on synthetic or simulated data."""
+    if source_type is SourceType.PHYSICAL_SENSOR:
+        return
+    for record in records:
+        if (
+            record.status is CalibrationStatus.VERIFIED
+            or record.provenance is CalibrationProvenance.PHYSICAL_MEASUREMENT
+        ):
+            raise CaptureError(
+                ReasonCode.INVALID_CALIBRATION,
+                f"a {source_type.value} capture cannot claim physical calibration",
+            )
+
+
 @dataclass(frozen=True, eq=False)
 class DepthObservation:
     """One validated depth image and everything needed to interpret it.
@@ -353,55 +410,11 @@ class DepthObservation:
         _require_type(
             self.intrinsics, CameraIntrinsics, "intrinsics", ReasonCode.INVALID_INTRINSICS
         )
-        if self.world_from_sensor is None:
-            raise CaptureError(
-                ReasonCode.MISSING_TRANSFORM,
-                "no capture-time sensor pose; identity is never assumed",
-            )
-        _require_type(
-            self.world_from_sensor, RigidTransform, "world_from_sensor",
-            ReasonCode.INVALID_TRANSFORM,
+        check_sensor_pose(self.sensor_frame, self.time, self.world_from_sensor, self.limits)
+        check_calibration_origin(
+            self.source_type, self.intrinsics.calibration, self.world_from_sensor.calibration
         )
-        self._check_frames()
-        self._check_times()
-        self._check_calibration_origin()
         self._set_depth()
-
-    def _check_frames(self) -> None:
-        code = ReasonCode.INVALID_FRAME
-        transform = self.world_from_sensor
-        if self.sensor_frame.convention is not FrameConvention.OPTICAL:
-            raise CaptureError(code, "depth images must be expressed in an optical frame")
-        if self.sensor_frame.frame_id in self.limits.known_body_frames:
-            raise CaptureError(
-                code, f"{self.sensor_frame.frame_id!r} is a body frame, not an optical frame"
-            )
-        if transform.child != self.sensor_frame:
-            raise CaptureError(code, "transform child does not match the sensor frame")
-        if transform.parent != Frame(self.limits.world_frame, FrameConvention.WORLD):
-            raise CaptureError(
-                code, f"transform parent must be the world frame {self.limits.world_frame!r}"
-            )
-
-    def _check_times(self) -> None:
-        skew = abs(self.time.ns_since(self.world_from_sensor.time))
-        if skew > self.limits.max_transform_skew_ns:
-            raise CaptureError(
-                ReasonCode.STALE_TRANSFORM, f"sensor pose is {skew} ns away from the capture"
-            )
-
-    def _check_calibration_origin(self) -> None:
-        if self.source_type is SourceType.PHYSICAL_SENSOR:
-            return
-        for record in (self.intrinsics.calibration, self.world_from_sensor.calibration):
-            if (
-                record.status is CalibrationStatus.VERIFIED
-                or record.provenance is CalibrationProvenance.PHYSICAL_MEASUREMENT
-            ):
-                raise CaptureError(
-                    ReasonCode.INVALID_CALIBRATION,
-                    f"a {self.source_type.value} capture cannot claim physical calibration",
-                )
 
     def _set_depth(self) -> None:
         raw = self.depth_m
@@ -442,8 +455,4 @@ class DepthObservation:
     @property
     def calibration_status(self) -> CalibrationStatus:
         """The worse of the intrinsic and sensor-pose calibration statuses."""
-        return max(
-            self.intrinsics.calibration.status,
-            self.world_from_sensor.calibration.status,
-            key=_STATUS_SEVERITY.index,
-        )
+        return worst_status(self.intrinsics.calibration, self.world_from_sensor.calibration)

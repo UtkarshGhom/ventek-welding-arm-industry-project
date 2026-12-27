@@ -900,3 +900,38 @@ These belong to other teams and were not changed.
 ### Phase 1 status
 
 Observation types, limits and offline replay are in `src/team5_vision/observation.py`, `config.py` and `sources/`. Synthetic T-joint captures are in `tests/team5/fixtures/`. True seams are kept apart in `fixtures/ground_truth/` and must only be read by evaluation code. No seam is measured yet: projection is Phase 2 and seam extraction is Phase 5.
+
+---
+
+## 19. Phase 2 addendum: metric 3D reconstruction
+
+`src/team5_vision/reconstruction.py` turns a validated `DepthObservation` into a `PointCloud` (`pointcloud.py`) in the camera optical frame and in `assembly_world`. `ply_export.py` writes either cloud as PLY. No segmentation, pose estimation or seam extraction exists yet.
+
+### Conventions
+
+- Pixel (u, v) is column, row; integers are pixel centres. Depth is Z along the optical axis, not ray length.
+- `X = (u - cx) * Z / fx`, `Y = (v - cy) * Z / fy`, then `p_world = world_from_sensor @ p_optical`. Everything is in metres.
+- A cloud records the pose applied to it. A second transformation is refused.
+- Intrinsics or poses with `placeholder` provenance are refused, which covers the values in `config/camera_config.yaml`.
+- `numerically_valid` means the arithmetic is self-consistent. `physically_verified` also needs a physical capture with both calibrations `VERIFIED`. Synthetic and simulated captures can never have it.
+
+### Commands
+
+Run from the package root with that root on `PYTHONPATH`.
+
+~~~text
+python -m src.team5_vision.ply_export tests/team5/fixtures/tjoint_nominal <output_dir>
+python tests/team5/geometry_evaluation.py
+~~~
+
+`geometry_evaluation.py` compares reconstructions with the T-joint STL. It and the ground truth are for evaluation only; production code must not use them. Its errors describe synthetic data, not a physical sensor.
+
+### Open conflict with Team 1: calibration status
+
+The supervisor's `evaluate_scene` rejects every scene whose `calibration_status` is not `VERIFIED` (`CALIBRATION_UNVERIFIED`). Team 5 reports synthetic and simulated captures as `UNVERIFIED`, so scenes built from them in Phase 6 will be rejected, although the pipeline works. The existing mock passes only because it declares `VERIFIED` by default.
+
+Rejecting them is correct for real welding. Do not solve this by labelling synthetic data `VERIFIED`. Teams 1 and 5 need to agree on one of these before Phase 6:
+
+1. An explicit simulation mode in the supervisor that accepts `UNVERIFIED` scenes and can never command hardware (recommended; no schema change).
+2. A schema extension that carries calibration provenance, approved by all teams.
+3. No change: observation-driven scenes stop at the supervisor until physical calibration exists.

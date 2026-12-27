@@ -136,7 +136,9 @@ def _npy_bytes(array: np.ndarray) -> bytes:
     return stream.getvalue()
 
 
-def build_manifest(case: Case, depth_bytes: bytes) -> dict:
+def build_manifest(
+    case: Case, depth_bytes: bytes, width: int = WIDTH, height: int = HEIGHT
+) -> dict:
     def calibration(calibration_id: str) -> dict:
         return {
             "calibration_id": calibration_id, "status": "UNVERIFIED", "provenance": "synthetic",
@@ -154,12 +156,12 @@ def build_manifest(case: Case, depth_bytes: bytes) -> dict:
         "sensor_frame": optical,
         "depth": {
             "file": "depth.npy", "sha256": hashlib.sha256(depth_bytes).hexdigest(),
-            "dtype": "float32", "shape": [HEIGHT, WIDTH], "units": "m",
+            "dtype": "float32", "shape": [height, width], "units": "m",
             "semantics": "optical_axis_z",
         },
         "intrinsics": {
-            "model": "pinhole_rectified", **intrinsics(),
-            "calibration": calibration("synthetic-pinhole-160x120"),
+            "model": "pinhole_rectified", **intrinsics(width, height),
+            "calibration": calibration(f"synthetic-pinhole-{width}x{height}"),
         },
         "world_from_sensor": {
             "parent": {"frame_id": "assembly_world", "convention": "world"},
@@ -201,10 +203,10 @@ def _write_json(path: Path, value: dict) -> None:
     path.write_bytes((json.dumps(value, indent=2) + "\n").encode("utf-8"))
 
 
-def write_case(case: Case, output: Path) -> Path:
-    depth_bytes = _npy_bytes(render(case))
+def write_case(case: Case, output: Path, width: int = WIDTH, height: int = HEIGHT) -> Path:
+    depth_bytes = _npy_bytes(render(case, width, height))
     capture_dir = Path(output) / case.name
-    _write_json(capture_dir / MANIFEST_NAME, build_manifest(case, depth_bytes))
+    _write_json(capture_dir / MANIFEST_NAME, build_manifest(case, depth_bytes, width, height))
     (capture_dir / "depth.npy").write_bytes(depth_bytes)
     _write_json(Path(output) / "ground_truth" / f"{case.name}.json", ground_truth(case))
     return capture_dir
