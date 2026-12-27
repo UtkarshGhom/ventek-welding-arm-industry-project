@@ -41,7 +41,7 @@ CAMERA_DISTANCE = 0.32
 STAMP_NS = 1_000_000_000
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Case:
     name: str
     shift_m: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -49,6 +49,10 @@ class Case:
     noise_sigma_m: float = 0.0
     keep_fraction: float = 1.0
     seed: int = 0
+    boxes: tuple = (PLATE, WEB)  # part-frame solids, as [minimum, maximum]
+    seams: tuple[str, ...] = ("positive_y", "negative_y")
+    edge_artefacts: bool = False
+    outlier_fraction: float = 0.0
 
 
 CASES = (
@@ -57,6 +61,21 @@ CASES = (
     Case("tjoint_rotated", yaw_rad=math.radians(15.0)),
     Case("tjoint_noisy", noise_sigma_m=0.001, keep_fraction=0.98, seed=5),
     Case("tjoint_insufficient_depth", keep_fraction=0.04, seed=6),
+)
+
+# Harder scenes. They are generated on demand and not stored in Git.
+CHALLENGES = (
+    Case("edge_artefacts", noise_sigma_m=0.001, seed=11, edge_artefacts=True),
+    Case("outliers", noise_sigma_m=0.001, seed=12, outlier_fraction=0.03),
+    Case("raised_web", noise_sigma_m=0.001, seed=13, seams=(),
+         boxes=(PLATE, WEB + [0.0, 0.0, 0.015])),
+    Case("plate_only", noise_sigma_m=0.001, seed=14, seams=(), boxes=(PLATE,)),
+    Case("block_only", noise_sigma_m=0.001, seed=15, seams=(),
+         boxes=(np.array([[-0.10, -0.03, 0.0], [0.10, 0.03, 0.06]]),)),
+    Case("occluded_middle", noise_sigma_m=0.001, seed=16,
+         boxes=(PLATE, WEB, np.array([[-0.02, 0.065, 0.071], [0.02, 0.085, 0.091]]))),
+    Case("clamp_on_plate", noise_sigma_m=0.001, seed=17,
+         boxes=(PLATE, WEB, np.array([[0.04, 0.005, 0.010], [0.08, 0.045, 0.040]]))),
 )
 
 
@@ -114,7 +133,7 @@ def cast_depth(pixels: np.ndarray, camera: dict, case: Case) -> np.ndarray:
         support = -origin[2] / rays[:, 2]
     support = np.where(support > 0, support, np.inf)
     return np.minimum.reduce(
-        [support, _box_hits(origin, rays, PLATE), _box_hits(origin, rays, WEB)]
+        [support, *(_box_hits(origin, rays, box) for box in case.boxes)]
     )
 
 
@@ -127,6 +146,16 @@ def render(case: Case, width: int = WIDTH, height: int = HEIGHT) -> np.ndarray:
         depth = depth + rng.normal(0.0, case.noise_sigma_m, depth.shape)
     if case.keep_fraction < 1:
         depth = np.where(rng.random(depth.shape) < case.keep_fraction, depth, 0.0)
+    if case.edge_artefacts:
+        # Pixels on a depth step report a mixture of foreground and background.
+        for axis in (0, 1):
+            beyond = np.roll(depth, -1, axis)
+            step = np.abs(beyond - depth) > 0.005
+            step[(-1, slice(None)) if axis == 0 else (slice(None), -1)] = False
+            depth = np.where(step, depth + rng.random(depth.shape) * (beyond - depth), depth)
+    if case.outlier_fraction:
+        wrong = rng.random(depth.shape) < case.outlier_fraction
+        depth = np.where(wrong, rng.uniform(0.2, 0.7, depth.shape), depth)
     return depth.astype("<f4")
 
 
@@ -175,10 +204,26 @@ def build_manifest(
     return manifest
 
 
+def _visible_segments(case: Case, world: np.ndarray) -> list:
+    """Parts of a true seam that the camera sees, sampled every 0.5 mm."""
+    fraction = np.linspace(0, 1, 481)
+    points = world[0] + fraction[:, None] * (world[1] - world[0])
+    optical_from_world = np.linalg.inv(world_from_optical())
+    x, y, z = (points @ optical_from_world[:3, :3].T + optical_from_world[:3, 3]).T
+    camera = intrinsics()
+    pixels = np.column_stack(
+        [x / z * camera["fx"] + camera["cx"], y / z * camera["fy"] + camera["cy"]]
+    )
+    seen = np.flatnonzero(np.abs(cast_depth(pixels, camera, case) - z) < 1e-6)
+    groups = np.split(seen, np.flatnonzero(np.diff(seen) > 2) + 1) if len(seen) else []
+    return [points[[group[0], group[-1]]].tolist() for group in groups if len(group) > 1]
+
+
 def ground_truth(case: Case) -> dict:
     pose = world_from_part(case)
     seams = {}
-    for name, part_points in SEAMS_PART.items():
+    for name in case.seams:
+        part_points = SEAMS_PART[name]
         world = part_points @ pose[:3, :3].T + pose[:3, 3]
         seams[name] = {
             "endpoints_part_frame_m": part_points.tolist(),
@@ -187,6 +232,8 @@ def ground_truth(case: Case) -> dict:
             # The web hides the -Y seam from this viewpoint.
             "geometrically_visible": name == "positive_y",
         }
+        if case in CHALLENGES:
+            seams[name]["visible_segments_assembly_world_m"] = _visible_segments(case, world)
     return {
         "warning": "Evaluation only. Perception code must never read this file.",
         "capture_id": case.name,
@@ -215,6 +262,9 @@ def write_case(case: Case, output: Path, width: int = WIDTH, height: int = HEIGH
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Write the synthetic T-joint captures.")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--size", type=int, nargs=2, default=(WIDTH, HEIGHT),
+                        metavar=("WIDTH", "HEIGHT"))
+    parser.add_argument("--challenges", action="store_true", help="add the harder scenes")
     arguments = parser.parse_args()
-    for item in CASES:
-        print(write_case(item, arguments.output))
+    for item in CASES + (CHALLENGES if arguments.challenges else ()):
+        print(write_case(item, arguments.output, *arguments.size))

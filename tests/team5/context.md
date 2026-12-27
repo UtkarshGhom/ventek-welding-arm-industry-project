@@ -935,3 +935,37 @@ Rejecting them is correct for real welding. Do not solve this by labelling synth
 1. An explicit simulation mode in the supervisor that accepts `UNVERIFIED` scenes and can never command hardware (recommended; no schema change).
 2. A schema extension that carries calibration provenance, approved by all teams.
 3. No change: observation-driven scenes stop at the supervisor until physical calibration exists.
+
+---
+
+## 20. Phase 3 addendum: first seam detection prototype
+
+`segmentation.py` cleans the world cloud and finds planes; `seam_detection.py` finds straight inside corners between them. Input is one reconstructed capture. Output is a diagnostic report, not a scene v0.1 payload: every candidate keeps `weld_intent_confirmed: false` and the report has `actionable: false`.
+
+### Method
+
+1. Crop to the workspace, drop points with abnormally wide neighbour spacing, average into 3 mm voxels.
+2. Measure noise from local roughness and set the plane threshold to three times that, between 3 and 6 mm.
+3. Find planes with seeded RANSAC, split them into connected surfaces, then refit each on raw points.
+4. Mark the lowest horizontal surface, with everything else above it, as the support.
+5. For each pair of surfaces, intersect the planes and keep only stretches where both have measured points beside the line. Reject outside corners, separated surfaces and edges against the support.
+6. Take the ends from the outermost samples on both surfaces, and state why the seam ends there: `SURFACE_END`, `OCCLUDED`, `IMAGE_BORDER` or `NO_DEPTH`.
+
+### Commands
+
+Run from the package root with that root on `PYTHONPATH`.
+
+~~~text
+python tests/team5/synthetic_scenes.py <captures> --size 640 480 --challenges
+python scripts/team5_seam_demo.py <captures>/tjoint_rotated --output <results> --ground-truth <captures>/ground_truth
+python tests/team5/seam_sweep.py 16
+~~~
+
+### Known limits
+
+- Every inside corner between touching objects is a candidate, including a clamp on the plate. Telling them apart needs the known fixture layout or CAD matching.
+- The view must include some of the table. Otherwise the lowest part face is taken as the support and its seams are lost.
+- Only planar surfaces and straight seams. Curved parts, butt joints and real weld gaps are not handled.
+- Steps below about twice the plane threshold (6 to 12 mm) cannot be separated reliably. With depth noise of 2 mm or more, false and missed candidates occur.
+- `score` ranks candidates. It is not a probability.
+- SciPy is now needed by these two modules and Matplotlib by the demo. Neither is declared in `setup.py` or the Dockerfile; that change needs the lead's approval.
