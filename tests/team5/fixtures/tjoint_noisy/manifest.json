@@ -1,0 +1,84 @@
+{
+  "manifest_version": "team5-capture/1",
+  "capture_id": "tjoint_noisy",
+  "source_type": "synthetic",
+  "capture_time": {
+    "clock_domain": "simulation",
+    "stamp_ns": 1000000000
+  },
+  "sensor_frame": {
+    "frame_id": "camera_optical_frame",
+    "convention": "optical"
+  },
+  "depth": {
+    "file": "depth.npy",
+    "sha256": "60b2d05c7e92aac24552e822842bf2a8d74340cc58d122d5cb1da97eb73ea408",
+    "dtype": "float32",
+    "shape": [
+      120,
+      160
+    ],
+    "units": "m",
+    "semantics": "optical_axis_z"
+  },
+  "intrinsics": {
+    "model": "pinhole_rectified",
+    "width": 160,
+    "height": 120,
+    "fx": 116.43528911866257,
+    "fy": 116.43528911866257,
+    "cx": 79.5,
+    "cy": 59.5,
+    "calibration": {
+      "calibration_id": "synthetic-pinhole-160x120",
+      "status": "UNVERIFIED",
+      "provenance": "synthetic"
+    }
+  },
+  "world_from_sensor": {
+    "parent": {
+      "frame_id": "assembly_world",
+      "convention": "world"
+    },
+    "child": {
+      "frame_id": "camera_optical_frame",
+      "convention": "optical"
+    },
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.55
+      ],
+      [
+        0.0,
+        0.7071067811865476,
+        -0.7071067811865476,
+        0.23127416997969524
+      ],
+      [
+        0.0,
+        -0.7071067811865476,
+        -0.7071067811865476,
+        1.0112741699796952
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "time": {
+      "clock_domain": "simulation",
+      "stamp_ns": 1000000000
+    },
+    "calibration": {
+      "calibration_id": "synthetic-free-camera-pose",
+      "status": "UNVERIFIED",
+      "provenance": "synthetic"
+    }
+  },
+  "manifest_sha256": "e58ab22df67cbc0c5ea7d0ace5310ea1dddc51e3f91115fa4016f7d20993f87e"
+}

@@ -1,0 +1,91 @@
+{
+  "warning": "Evaluation only. Perception code must never read this file.",
+  "capture_id": "tjoint_rotated",
+  "world_from_part": [
+    [
+      0.9659258262890683,
+      -0.25881904510252074,
+      0.0,
+      0.55
+    ],
+    [
+      0.25881904510252074,
+      0.9659258262890683,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.775
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "noise_sigma_m": 0.0,
+  "keep_fraction": 1.0,
+  "seed": 0,
+  "seams": {
+    "positive_y": {
+      "endpoints_part_frame_m": [
+        [
+          -0.12,
+          0.005,
+          0.01
+        ],
+        [
+          0.12,
+          0.005,
+          0.01
+        ]
+      ],
+      "endpoints_assembly_world_m": [
+        [
+          0.4327948056197992,
+          -0.026228656280857146,
+          0.785
+        ],
+        [
+          0.6646170039291757,
+          0.03588791454374783,
+          0.785
+        ]
+      ],
+      "length_m": 0.24,
+      "geometrically_visible": true
+    },
+    "negative_y": {
+      "endpoints_part_frame_m": [
+        [
+          -0.12,
+          -0.005,
+          0.01
+        ],
+        [
+          0.12,
+          -0.005,
+          0.01
+        ]
+      ],
+      "endpoints_assembly_world_m": [
+        [
+          0.4353829960708244,
+          -0.03588791454374783,
+          0.785
+        ],
+        [
+          0.6672051943802009,
+          0.026228656280857146,
+          0.785
+        ]
+      ],
+      "length_m": 0.24,
+      "geometrically_visible": false
+    }
+  }
+}
