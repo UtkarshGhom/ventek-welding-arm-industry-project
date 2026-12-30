@@ -16,6 +16,7 @@ topics and joint bridge as simulation.launch.py, with these differences:
 
 import os
 import sys
+import xml.etree.ElementTree as ElementTree
 from xml.sax.saxutils import escape
 
 import xacro
@@ -44,6 +45,16 @@ def start(context):
     # Absolute paths: meshes resolve without an installed package or resource path.
     robot = robot.replace("package://ventek_autonomous_welding/", escape(f"file://{ROOT}/"))
     robot = robot.replace(MESHES["nominal"], MESHES[value("workpiece")])
+    if value("hide_camera_housing").lower() == "true":
+        # camera_oak_d_lite.dae spans X=[-0.015, +0.0115] around the sensor origin in camera_link,
+        # causing Ogre2 in Gazebo Harmonic to occlude up to 91.4% of the frame at rotated wrist poses.
+        # Removing only that visual in memory mirrors tests/team5/gazebo_cell.py without editing URDF.
+        tree = ElementTree.fromstring(robot)
+        for link in tree.findall("link"):
+            if link.get("name") == "camera_link":
+                for visual in list(link.findall("visual")):
+                    link.remove(visual)
+        robot = ElementTree.tostring(tree, encoding="unicode")
 
     gazebo = ["gz", "sim", "-r", os.path.join(ROOT, "simulation", "worlds", "welding_cell.sdf")]
     if value("headless").lower() == "true":
@@ -81,5 +92,8 @@ def generate_launch_description():
         DeclareLaunchArgument("headless", default_value="true", choices=["true", "false"]),
         DeclareLaunchArgument("joints", default_value=SCAN_POSE,
                               description="joint_a1..a6 in radians, comma separated"),
+        DeclareLaunchArgument("hide_camera_housing", default_value="true",
+                              choices=["true", "false"],
+                              description="Omit self-occluding camera_link visual in memory"),
         OpaqueFunction(function=start),
     ])
