@@ -196,6 +196,15 @@ if RCLPY_AVAILABLE:
 
             prediction, latency_ms, should_publish = result
 
+            action_hint = prediction.get("action_hint")
+            if action_hint in ("HOLD_AND_MONITOR", "SAFE_STOP_REVIEW"):
+                self.get_logger().warning(
+                    f"Phase 2 safety action: {action_hint} "
+                    f"(effective_class={prediction.get('effective_class')}, "
+                    f"consecutive_low_conf_windows="
+                    f"{prediction.get('consecutive_low_conf_windows')})"
+                )
+
             if not should_publish:
                 return
 
@@ -227,8 +236,18 @@ if RCLPY_AVAILABLE:
                     "is_anomaly": True,
                     "anomaly_score": prediction.get("anomaly_score"),
                     "threshold": prediction.get("anomaly_threshold"),
+                    "anomaly_threshold": prediction.get("anomaly_threshold"),
                     "defect_class": prediction.get("defect_class"),
                     "confidence": prediction.get("confidence"),
+                    "action_hint": prediction.get("action_hint"),
+                    "effective_class": prediction.get("effective_class"),
+                    "low_confidence": prediction.get("low_confidence"),
+                    "confidence_threshold": prediction.get(
+                        "confidence_threshold"
+                    ),
+                    "consecutive_low_conf_windows": prediction.get(
+                        "consecutive_low_conf_windows"
+                    ),
                     "model_source": prediction.get("model_source"),
                     "geometry_source": payload.get("geometry_source"),
                 }
@@ -272,10 +291,28 @@ def main():
         help="Geometry topic override; required for live source",
     )
 
+    parser.add_argument(
+        "--confidence-threshold",
+        type=float,
+        default=0.70,
+        help="Minimum Stage 2 confidence for compensation actions",
+    )
+
+    parser.add_argument(
+        "--low-conf-escalate-windows",
+        type=int,
+        default=3,
+        help="Consecutive low-confidence anomaly windows before safe stop",
+    )
+
     args = parser.parse_args()
 
     if args.publish_every_n < 1:
         parser.error("--publish-every-n must be >= 1")
+    if not 0.0 <= args.confidence_threshold <= 1.0:
+        parser.error("--confidence-threshold must be between 0 and 1")
+    if args.low_conf_escalate_windows < 1:
+        parser.error("--low-conf-escalate-windows must be >= 1")
 
     if args.geometry_source == "live" and not args.geometry_topic:
         parser.error(
@@ -299,7 +336,14 @@ def main():
     topics = load_ros2_topics()
     check_string_fallback(topics)
 
+    from src.team3_multimodal.phase2_pipeline import Phase2InferencePipeline
+
+    pipeline = Phase2InferencePipeline(
+        confidence_threshold=args.confidence_threshold,
+        low_conf_escalate_windows=args.low_conf_escalate_windows,
+    )
     runner = Phase2PipelineRunner(
+        pipeline=pipeline,
         publish_every_n=args.publish_every_n
     )
 

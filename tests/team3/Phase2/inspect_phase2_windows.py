@@ -220,6 +220,10 @@ def score_records(
         raise ValueError("CNN geometry normalization standard deviations must be positive.")
 
     scored: list[dict[str, Any]] = []
+    consecutive_low_conf_windows = 0
+    confidence_threshold = 0.70
+    low_conf_escalate_windows = 3
+    severe_geometry_z_threshold = 5.0
     with torch.no_grad():
         for index, record in enumerate(records):
             current = numeric_series(record, "current_samples_a")
@@ -280,6 +284,32 @@ def score_records(
             prediction = CLASS_NAMES[predicted_index]
             confidence = float(probabilities[predicted_index].item())
 
+            low_confidence = (
+                vae_anomaly and confidence < confidence_threshold
+            )
+            if not vae_anomaly:
+                consecutive_low_conf_windows = 0
+                effective_class = "NORMAL"
+                action_hint = "CONTINUE"
+            elif not low_confidence:
+                consecutive_low_conf_windows = 0
+                effective_class = prediction
+                action_hint = (
+                    "CONTINUE"
+                    if prediction == "NORMAL"
+                    else f"COMPENSATE_{prediction}"
+                )
+            else:
+                consecutive_low_conf_windows += 1
+                effective_class = "LOW_CONFIDENCE"
+                if (
+                    consecutive_low_conf_windows >= low_conf_escalate_windows
+                    or max_geometry_z >= severe_geometry_z_threshold
+                ):
+                    action_hint = "SAFE_STOP_REVIEW"
+                else:
+                    action_hint = "HOLD_AND_MONITOR"
+
             true_label = str(field(record, "label") or "UNKNOWN").upper()
             cnn_defect = prediction != "GOOD"
             disagreement = vae_anomaly != cnn_defect
@@ -288,6 +318,7 @@ def score_records(
                 or vae_anomaly
                 or cnn_defect
                 or disagreement
+                or effective_class == "LOW_CONFIDENCE"
             )
             scored.append(
                 {
@@ -296,6 +327,10 @@ def score_records(
                     "label": true_label,
                     "prediction": prediction,
                     "confidence": confidence,
+                    "low_confidence": low_confidence,
+                    "effective_class": effective_class,
+                    "action_hint": action_hint,
+                    "consecutive_low_conf_windows": consecutive_low_conf_windows,
                     "vae_anomaly": vae_anomaly,
                     "total_mse": total_mse,
                     "current_mse": current_mse,
@@ -313,6 +348,56 @@ def score_records(
                 }
             )
     return scored, str(checkpoint["rnn_type"]).upper(), bool(checkpoint["use_geometry"])
+
+
+def select_items(
+    scored: list[dict[str, Any]],
+    limit: int,
+    only_flagged: bool,
+) -> list[dict[str, Any]]:
+    candidates = [
+        item for item in scored
+        if not only_flagged or item["flagged"]
+    ]
+    prioritized: list[dict[str, Any]] = []
+
+    def add(item: dict[str, Any]) -> None:
+        if item not in prioritized:
+            prioritized.append(item)
+
+    if only_flagged:
+        high_confidence = next(
+            (
+                item for item in candidates
+                if item["action_hint"].startswith("COMPENSATE_")
+            ),
+            None,
+        )
+        if high_confidence is not None:
+            add(high_confidence)
+        for item in candidates:
+            if item["effective_class"] == "LOW_CONFIDENCE":
+                add(item)
+    else:
+        for item in scored:
+            if item.get("source_tag") == "[DEMO_LOW_CONF]":
+                add(item)
+        high_confidence = next(
+            (
+                item for item in candidates
+                if item["action_hint"].startswith("COMPENSATE_")
+            ),
+            None,
+        )
+        if high_confidence is not None:
+            add(high_confidence)
+
+    for item in candidates:
+        if len(prioritized) >= limit:
+            break
+        add(item)
+
+    return sorted(prioritized[:limit], key=lambda item: item["index"])
 
 
 def explain(item: dict[str, Any], uses_geometry: bool) -> str:
@@ -384,7 +469,15 @@ def print_item(item: dict[str, Any], uses_geometry: bool) -> None:
         f"  VAE: {vae_status} | MSE={item['total_mse']:.5f} "
         f"(threshold={item['threshold']:.5f}) | "
         f"current={item['current_mse']:.5f}, "
-        f"voltage={item['voltage_mse']:.5f}"
+        f"voltage={item['voltage_mse']:.5f} | "
+        f"max_geometry_z={item['max_geometry_z']:.3f}"
+    )
+    print(
+        f"  Safety: effective_class={item['effective_class']} | "
+        f"action_hint={item['action_hint']} | "
+        f"low_confidence={item['low_confidence']} | "
+        f"consecutive_low_conf_windows="
+        f"{item['consecutive_low_conf_windows']}"
     )
     print(
         f"  Geometry: gap_width_mm mean/max="
@@ -408,7 +501,10 @@ def main() -> None:
     parser.add_argument(
         "--only-flagged",
         action="store_true",
-        help="Show labeled defects, model flags, or VAE/CNN disagreements.",
+        help=(
+            "Show labeled defects, model flags, VAE/CNN disagreements, "
+            "and low-confidence fail-safe windows."
+        ),
     )
     args = parser.parse_args()
     if args.limit < 1:
@@ -416,14 +512,23 @@ def main() -> None:
 
     root = repository_root()
     phase2_dir = root / "tests" / "team3" / "phase2"
-    records = load_records(root / "data" / "mock" / "team3_welding_windows.jsonl")
+    primary_records = load_records(
+        root / "data" / "mock" / "team3_welding_windows.jsonl"
+    )
+    demo_records = load_records(
+        root / "data" / "mock" / "team3_demo_low_conf_windows.jsonl"
+    )
+    demo_start_index = len(primary_records)
+    records = primary_records + demo_records
     scored, model_name, uses_geometry = score_records(records, phase2_dir)
+    for item in scored[demo_start_index:]:
+        item["source_tag"] = "[DEMO_LOW_CONF]"
 
     if args.only_flagged:
-        selected = [item for item in scored if item["flagged"]][: args.limit]
+        selected = select_items(scored, args.limit, only_flagged=True)
         description = "flagged windows"
     else:
-        selected = scored[: args.limit]
+        selected = select_items(scored, args.limit, only_flagged=False)
         description = "windows"
 
     print(

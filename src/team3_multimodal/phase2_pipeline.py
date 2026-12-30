@@ -161,7 +161,26 @@ class Phase2InferencePipeline:
         model_dir=None,
         device="cpu",
         cnn_checkpoint_name="cnn_lstm_phase2.pt",
+        confidence_threshold: float = 0.70,
+        low_conf_escalate_windows: int = 3,
+        severe_geometry_z_threshold: float = 5.0,
     ):
+        if not 0.0 <= confidence_threshold <= 1.0:
+            raise ValueError("confidence_threshold must be between 0 and 1.")
+        if (
+            isinstance(low_conf_escalate_windows, bool)
+            or not isinstance(low_conf_escalate_windows, int)
+            or low_conf_escalate_windows < 1
+        ):
+            raise ValueError("low_conf_escalate_windows must be >= 1.")
+        if severe_geometry_z_threshold < 0.0:
+            raise ValueError("severe_geometry_z_threshold must be >= 0.")
+
+        self.confidence_threshold = confidence_threshold
+        self.low_conf_escalate_windows = low_conf_escalate_windows
+        self.severe_geometry_z_threshold = severe_geometry_z_threshold
+        self.reset_safety_state()
+
         default_dir = (
             Path(__file__).resolve().parents[2]
             / "tests"
@@ -317,6 +336,47 @@ class Phase2InferencePipeline:
         )
         self.cnn_lstm.eval()
 
+    def reset_safety_state(self):
+        """Reset the consecutive low-confidence anomaly counter."""
+        self.consecutive_low_conf_windows = 0
+
+    def _resolve_safety_state(
+        self,
+        is_anomaly,
+        predicted_class,
+        confidence,
+        max_geometry_z,
+    ):
+        low_confidence = bool(
+            is_anomaly and confidence < self.confidence_threshold
+        )
+
+        if not is_anomaly:
+            self.consecutive_low_conf_windows = 0
+            effective_class = "NORMAL"
+            action_hint = "CONTINUE"
+        elif not low_confidence:
+            self.consecutive_low_conf_windows = 0
+            effective_class = predicted_class
+            action_hint = (
+                "CONTINUE"
+                if predicted_class == "NORMAL"
+                else f"COMPENSATE_{predicted_class}"
+            )
+        else:
+            self.consecutive_low_conf_windows += 1
+            effective_class = "LOW_CONFIDENCE"
+            if (
+                self.consecutive_low_conf_windows
+                >= self.low_conf_escalate_windows
+                or max_geometry_z >= self.severe_geometry_z_threshold
+            ):
+                action_hint = "SAFE_STOP_REVIEW"
+            else:
+                action_hint = "HOLD_AND_MONITOR"
+
+        return low_confidence, effective_class, action_hint
+
     @staticmethod
     def _validate_vector(values, name):
         array = np.asarray(values, dtype=np.float32)
@@ -461,6 +521,18 @@ class Phase2InferencePipeline:
         predicted_index = int(
             torch.argmax(probabilities).item()
         )
+        predicted_class = self.class_names[predicted_index]
+        confidence = float(probabilities[predicted_index].item())
+        (
+            low_confidence,
+            effective_class,
+            action_hint,
+        ) = self._resolve_safety_state(
+            is_anomaly=bool(is_anomaly),
+            predicted_class=predicted_class,
+            confidence=confidence,
+            max_geometry_z=max_geometry_z,
+        )
 
         latency_ms = (
             time.perf_counter() - started
@@ -476,9 +548,15 @@ class Phase2InferencePipeline:
             ),
             "max_geometry_z": max_geometry_z,
             "is_anomaly": bool(is_anomaly),
-            "defect_class": self.class_names[predicted_index],
-            "confidence": float(
-                probabilities[predicted_index].item()
+            "predicted_class": predicted_class,
+            "defect_class": predicted_class,
+            "confidence": confidence,
+            "low_confidence": low_confidence,
+            "effective_class": effective_class,
+            "action_hint": action_hint,
+            "confidence_threshold": self.confidence_threshold,
+            "consecutive_low_conf_windows": (
+                self.consecutive_low_conf_windows
             ),
             "probabilities": {
                 name: float(probabilities[i].item())
