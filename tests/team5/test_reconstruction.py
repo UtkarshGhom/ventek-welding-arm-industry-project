@@ -265,7 +265,7 @@ class TestReplayedCaptures:
 def test_production_code_has_no_access_to_reference_geometry():
     package = PKG_ROOT / "src" / "team5_vision"
     paths = [p for p in package.rglob("*.py") if p.name not in ("perception.py", "__init__.py")]
-    assert len(paths) == 10
+    assert len(paths) == 13
     known_numbers = {0.442, 0.658, 0.0525, 0.785, 0.216, 0.108, 0.55, 0.775, 0.12, 0.24, 860.0}
     for path in paths:
         tree = ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 10))

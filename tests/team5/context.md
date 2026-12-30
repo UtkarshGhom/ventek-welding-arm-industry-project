@@ -969,3 +969,48 @@ python tests/team5/seam_sweep.py 16
 - Steps below about twice the plane threshold (6 to 12 mm) cannot be separated reliably. With depth noise of 2 mm or more, false and missed candidates occur.
 - `score` ranks candidates. It is not a probability.
 - SciPy is now needed by these two modules and Matplotlib by the demo. Neither is declared in `setup.py` or the Dockerfile; that change needs the lead's approval.
+
+---
+
+## 21. Phase 4A addendum: ROS 2 and Gazebo capture
+
+**Status: written and tested offline; not yet run against ROS 2 or Gazebo.** No statement here about the live simulation has been observed. The development PC has no ROS, so captures come from another machine.
+
+### Parts
+
+- `src/team5_vision/sources/ros_messages.py`: all conversion and refusal rules, without importing ROS.
+- `src/team5_vision/sources/ros_live.py`: subscriptions and TF. The only module that needs ROS. It publishes nothing.
+- `src/team5_vision/capture_writer.py`: stores `team5-capture/1` and checks that it replays identically. `rgb.npy`, `points.npy` and `recording.json` beside it are not read by perception.
+- `scripts/team5_simulation_capture.py`: `check` measures the interfaces, `record` saves captures.
+- `launch/team5_scan.launch.py`: the same world, Xacro and topics as `simulation.launch.py`, with sim-time joint states, a fixed scan pose, a T-joint option and headless rendering.
+- `tests/team5/evaluate_simulation.py` and `gazebo_cell.py`: comparison with meshes, Gazebo's cloud and Gazebo's link poses. Evaluation only.
+
+### Commands
+
+On the ROS machine (ROS 2 Humble, Gazebo Harmonic, packages of `docker/Dockerfile`), from the package root:
+
+~~~text
+ros2 launch launch/team5_scan.launch.py workpiece:=t_joint
+PYTHONPATH=.:$PYTHONPATH python3 scripts/team5_simulation_capture.py check --output <recording>
+PYTHONPATH=.:$PYTHONPATH python3 scripts/team5_simulation_capture.py record --output <recording> --count 5
+~~~
+
+Anywhere with NumPy, SciPy and Matplotlib:
+
+~~~text
+PYTHONPATH=. python tests/team5/evaluate_simulation.py <recording> --output <results>
+~~~
+
+### Findings from the source files
+
+- `simulation.launch.py` starts the joint slider without `use_sim_time`. TF would then carry wall-clock stamps and images simulation stamps, so no pose matches an image. With that launch file, run `ros2 param set /joint_state_publisher_gui use_sim_time true` first.
+- Gazebo's joint positions are not published. TF repeats commanded joints, so it is wrong while the arm moves, sags or is blocked. The evaluation measures the difference from Gazebo's link poses.
+- Its `headless` argument is declared but not used.
+- The image `frame_id` depends on how Gazebo merges fixed links. Only the sensor name is required to match; poses always use `camera_optical_frame`, whose axes are checked in TF.
+- TF `world` is taken as `assembly_world` (same origin). No document defines this mapping.
+
+### To check with the first real recording
+
+1. Principal point: if CameraInfo says 320, 240 instead of 319.5, 239.5, points shift by half a pixel, about 0.5 mm at 0.45 m. `depth_vs_mesh` and `implied_intrinsics` show which is right. No correction is applied.
+2. The torch hides a quarter to a third of the image in the poses tried. Many poses fail the 50 % coverage limit.
+3. In the cell model the fixture blocks and clamps form real inside corners, so expect several false candidates per capture.

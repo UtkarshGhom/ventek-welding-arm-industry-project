@@ -113,7 +113,8 @@ def evaluate(report, truth):
             matches.append(best[2])
             unused.remove(best[1])
     return {
-        "note": "Synthetic ground truth. Not evidence of physical accuracy.",
+        "note": truth.get(
+            "note", "Synthetic ground truth. Not evidence of physical accuracy."),
         "capture_id": report["capture_id"],
         "visible_references": len(references),
         "matches": matches,
